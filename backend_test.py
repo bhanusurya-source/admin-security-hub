@@ -24,30 +24,56 @@ class FaceRecognitionTester:
         self.test_face_image = None
         
     def create_test_face_image(self):
-        """Create a simple test face image as base64"""
+        """Create a more realistic test face image as base64"""
         try:
-            # Create a simple face-like image
-            img = Image.new('RGB', (200, 200), color='white')
+            # Create a more realistic face-like image with better proportions
+            img = Image.new('RGB', (300, 400), color=(240, 220, 200))  # Skin tone background
             draw = ImageDraw.Draw(img)
             
-            # Draw a simple face
-            # Face outline
-            draw.ellipse([50, 50, 150, 150], fill='peachpuff', outline='black')
-            # Eyes
-            draw.ellipse([70, 80, 85, 95], fill='black')
-            draw.ellipse([115, 80, 130, 95], fill='black')
-            # Nose
-            draw.ellipse([95, 100, 105, 115], fill='pink')
-            # Mouth
-            draw.arc([80, 120, 120, 140], 0, 180, fill='red', width=3)
+            # Face outline (oval)
+            draw.ellipse([75, 50, 225, 300], fill=(255, 220, 177), outline=(200, 180, 140), width=2)
+            
+            # Hair
+            draw.ellipse([60, 30, 240, 150], fill=(101, 67, 33), outline=(80, 50, 20), width=2)
+            
+            # Eyes (more realistic)
+            # Left eye
+            draw.ellipse([100, 130, 130, 150], fill='white', outline='black', width=1)
+            draw.ellipse([110, 135, 120, 145], fill='brown')
+            draw.ellipse([113, 137, 117, 142], fill='black')  # pupil
+            
+            # Right eye
+            draw.ellipse([170, 130, 200, 150], fill='white', outline='black', width=1)
+            draw.ellipse([180, 135, 190, 145], fill='brown')
+            draw.ellipse([183, 137, 187, 142], fill='black')  # pupil
+            
+            # Eyebrows
+            draw.ellipse([95, 115, 135, 125], fill=(101, 67, 33))
+            draw.ellipse([165, 115, 205, 125], fill=(101, 67, 33))
+            
+            # Nose (more detailed)
+            draw.polygon([(150, 160), (145, 180), (155, 180)], fill=(240, 200, 160))
+            draw.ellipse([142, 175, 148, 185], fill=(220, 180, 140))  # nostril
+            draw.ellipse([152, 175, 158, 185], fill=(220, 180, 140))  # nostril
+            
+            # Mouth (more realistic)
+            draw.ellipse([125, 210, 175, 230], fill=(200, 100, 100), outline=(150, 50, 50), width=1)
+            
+            # Add some facial features for better detection
+            # Cheeks
+            draw.ellipse([85, 170, 110, 195], fill=(255, 200, 177), outline=(240, 180, 160))
+            draw.ellipse([190, 170, 215, 195], fill=(255, 200, 177), outline=(240, 180, 160))
+            
+            # Chin
+            draw.ellipse([130, 270, 170, 295], fill=(250, 210, 167))
             
             # Convert to base64
             buffer = io.BytesIO()
-            img.save(buffer, format='JPEG')
+            img.save(buffer, format='JPEG', quality=95)
             img_str = base64.b64encode(buffer.getvalue()).decode()
-            self.test_face_image = f"data:image/jpeg;base64,{img_str}"
+            self.test_face_image = img_str  # Remove data URL prefix for now
             
-            print("✓ Test face image created successfully")
+            print("✓ More realistic test face image created successfully")
             return True
         except Exception as e:
             print(f"✗ Failed to create test face image: {e}")
