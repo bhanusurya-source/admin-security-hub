@@ -448,7 +448,7 @@ class FaceRecognitionTester:
             # Register a visitor
             visitor_data = {
                 "name": "John Visitor",
-                "employee_id": "VIS001",
+                "employee_id": f"VIS{int(time.time())}",
                 "role": "Visitor",
                 "department": "External",
                 "contact": "+1-555-8888",
