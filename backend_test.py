@@ -20,7 +20,7 @@ class FaceRecognitionTester:
     def __init__(self):
         self.test_results = {}
         self.test_user_id = None
-        self.test_employee_id = "EMP001"
+        self.test_employee_id = f"EMP{int(time.time())}"  # Unique employee ID
         self.test_face_image = None
         
     def create_test_face_image(self):
