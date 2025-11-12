@@ -423,6 +423,28 @@ class FaceRecognitionTester:
         print("\n=== Testing Visitor Role Restriction ===")
         
         try:
+            # Create a different test image for visitor to avoid face matching with existing user
+            visitor_img = Image.new('RGB', (300, 400), color=(220, 200, 180))  # Different skin tone
+            draw = ImageDraw.Draw(visitor_img)
+            
+            # Different face features
+            draw.ellipse([75, 50, 225, 300], fill=(200, 180, 140), outline=(180, 160, 120), width=2)
+            draw.ellipse([60, 30, 240, 150], fill=(139, 69, 19), outline=(100, 50, 10), width=2)  # Different hair color
+            
+            # Different eyes
+            draw.ellipse([100, 130, 130, 150], fill='white', outline='black', width=1)
+            draw.ellipse([110, 135, 120, 145], fill='blue')  # Blue eyes instead of brown
+            draw.ellipse([113, 137, 117, 142], fill='black')
+            
+            draw.ellipse([170, 130, 200, 150], fill='white', outline='black', width=1)
+            draw.ellipse([180, 135, 190, 145], fill='blue')
+            draw.ellipse([183, 137, 187, 142], fill='black')
+            
+            # Convert to base64
+            buffer = io.BytesIO()
+            visitor_img.save(buffer, format='JPEG', quality=95)
+            visitor_img_str = base64.b64encode(buffer.getvalue()).decode()
+            
             # Register a visitor
             visitor_data = {
                 "name": "John Visitor",
@@ -431,7 +453,7 @@ class FaceRecognitionTester:
                 "department": "External",
                 "contact": "+1-555-8888",
                 "email": "john.visitor@external.com",
-                "photo_base64": self.test_face_image
+                "photo_base64": visitor_img_str
             }
             
             # Register visitor
@@ -445,9 +467,9 @@ class FaceRecognitionTester:
                 print(f"✗ Visitor Role Restriction: FAILED - Could not register visitor: {reg_response.text}")
                 return False
             
-            # Try to clock in as visitor
+            # Try to clock in as visitor using visitor's image
             clock_in_data = {
-                "photo_base64": self.test_face_image
+                "photo_base64": visitor_img_str
             }
             
             response = requests.post(
@@ -460,7 +482,7 @@ class FaceRecognitionTester:
                 print("✓ Visitor Role Restriction: PASSED - Visitors correctly blocked from attendance")
                 return True
             else:
-                print(f"✗ Visitor Role Restriction: FAILED - Expected 403, got {response.status_code}")
+                print(f"✗ Visitor Role Restriction: FAILED - Expected 403, got {response.status_code}: {response.text}")
                 return False
                 
         except Exception as e:
