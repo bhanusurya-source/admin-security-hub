@@ -252,7 +252,7 @@ def extract_face_embedding(image_array: np.ndarray) -> tuple:
             embedding_objs = DeepFace.represent(
                 img_path=tmp_path,
                 model_name="Facenet",
-                enforce_detection=True
+                enforce_detection=False
             )
             
             if embedding_objs:
