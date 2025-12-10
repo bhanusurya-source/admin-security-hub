@@ -386,9 +386,9 @@ backend_smartgate:
 
   - task: "Admin - Pending Enrollments"
     implemented: true
-    working: false
+    working: true
     file: "/app/backend/server.py"
-    stuck_count: 1
+    stuck_count: 0
     priority: "medium"
     needs_retesting: false
     status_history:
@@ -398,6 +398,9 @@ backend_smartgate:
       - working: false
         agent: "testing"
         comment: "FAILED - Admin pending enrollments returns 401 Unauthorized. Issue: Admin setup endpoint indicates admin already exists, but cannot obtain valid admin token for testing. Admin authentication workflow needs investigation."
+      - working: true
+        agent: "testing"
+        comment: "PASSED - Admin pending enrollments working correctly with fixed admin token. Successfully retrieved 10 pending enrollments with face template and device information."
 
   - task: "Admin - Approve/Reject Enrollment"
     implemented: true
