@@ -1,22 +1,69 @@
 #!/usr/bin/env python3
 """
-Backend API Testing for Facial Recognition Attendance System
-Tests all backend endpoints with realistic data and scenarios
+SmartGate Security MVP Backend API Testing Suite
+Tests all backend APIs according to the priority order specified in test_result.md
 """
 
 import requests
 import json
 import base64
-import io
-from PIL import Image, ImageDraw
-import numpy as np
 import time
 from datetime import datetime
+import hashlib
+import os
 
-# Backend URL from frontend/.env
-BACKEND_URL = "https://eduface-attend.preview.emergentagent.com/api"
+# Configuration
+BASE_URL = "https://eduface-attend.preview.emergentagent.com/api"
+TIMEOUT = 30
 
-class FaceRecognitionTester:
+# Test data storage
+test_data = {
+    "admin_token": None,
+    "admin_user_id": None,
+    "test_users": [],
+    "test_devices": [],
+    "otp_codes": {},
+    "auth_tokens": {}
+}
+
+def log_test(test_name, status, details=""):
+    """Log test results"""
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    status_symbol = "✅" if status == "PASS" else "❌" if status == "FAIL" else "⚠️"
+    print(f"[{timestamp}] {status_symbol} {test_name}: {details}")
+
+def create_test_image_base64():
+    """Create a simple test image in base64 format for face recognition testing"""
+    # Create a simple 100x100 RGB image with a face-like pattern
+    from PIL import Image, ImageDraw
+    import io
+    
+    # Create image
+    img = Image.new('RGB', (100, 100), color='white')
+    draw = ImageDraw.Draw(img)
+    
+    # Draw a simple face-like pattern
+    # Face outline
+    draw.ellipse([20, 20, 80, 80], outline='black', width=2)
+    # Eyes
+    draw.ellipse([30, 35, 40, 45], fill='black')
+    draw.ellipse([60, 35, 70, 45], fill='black')
+    # Nose
+    draw.line([50, 50, 50, 60], fill='black', width=2)
+    # Mouth
+    draw.arc([35, 55, 65, 70], 0, 180, fill='black', width=2)
+    
+    # Convert to base64
+    buffer = io.BytesIO()
+    img.save(buffer, format='JPEG')
+    img_str = base64.b64encode(buffer.getvalue()).decode()
+    return f"data:image/jpeg;base64,{img_str}"
+
+def hash_device_id(device_id):
+    """Hash device ID using SHA256"""
+    return hashlib.sha256(device_id.encode()).hexdigest()
+
+class SmartGateSecurityTester:
     def __init__(self):
         self.test_results = {}
         self.test_user_id = None
