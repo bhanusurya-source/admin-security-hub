@@ -66,64 +66,139 @@ def hash_device_id(device_id):
 class SmartGateSecurityTester:
     def __init__(self):
         self.test_results = {}
-        self.test_user_id = None
-        self.test_employee_id = f"EMP{int(time.time())}"  # Unique employee ID
-        self.test_face_image = None
         
-    def create_test_face_image(self):
-        """Create a more realistic test face image as base64"""
+    def test_api_health(self):
+        """Test if API is accessible"""
         try:
-            # Create a more realistic face-like image with better proportions
-            img = Image.new('RGB', (300, 400), color=(240, 220, 200))  # Skin tone background
-            draw = ImageDraw.Draw(img)
-            
-            # Face outline (oval)
-            draw.ellipse([75, 50, 225, 300], fill=(255, 220, 177), outline=(200, 180, 140), width=2)
-            
-            # Hair
-            draw.ellipse([60, 30, 240, 150], fill=(101, 67, 33), outline=(80, 50, 20), width=2)
-            
-            # Eyes (more realistic)
-            # Left eye
-            draw.ellipse([100, 130, 130, 150], fill='white', outline='black', width=1)
-            draw.ellipse([110, 135, 120, 145], fill='brown')
-            draw.ellipse([113, 137, 117, 142], fill='black')  # pupil
-            
-            # Right eye
-            draw.ellipse([170, 130, 200, 150], fill='white', outline='black', width=1)
-            draw.ellipse([180, 135, 190, 145], fill='brown')
-            draw.ellipse([183, 137, 187, 142], fill='black')  # pupil
-            
-            # Eyebrows
-            draw.ellipse([95, 115, 135, 125], fill=(101, 67, 33))
-            draw.ellipse([165, 115, 205, 125], fill=(101, 67, 33))
-            
-            # Nose (more detailed)
-            draw.polygon([(150, 160), (145, 180), (155, 180)], fill=(240, 200, 160))
-            draw.ellipse([142, 175, 148, 185], fill=(220, 180, 140))  # nostril
-            draw.ellipse([152, 175, 158, 185], fill=(220, 180, 140))  # nostril
-            
-            # Mouth (more realistic)
-            draw.ellipse([125, 210, 175, 230], fill=(200, 100, 100), outline=(150, 50, 50), width=1)
-            
-            # Add some facial features for better detection
-            # Cheeks
-            draw.ellipse([85, 170, 110, 195], fill=(255, 200, 177), outline=(240, 180, 160))
-            draw.ellipse([190, 170, 215, 195], fill=(255, 200, 177), outline=(240, 180, 160))
-            
-            # Chin
-            draw.ellipse([130, 270, 170, 295], fill=(250, 210, 167))
-            
-            # Convert to base64
-            buffer = io.BytesIO()
-            img.save(buffer, format='JPEG', quality=95)
-            img_str = base64.b64encode(buffer.getvalue()).decode()
-            self.test_face_image = img_str  # Remove data URL prefix for now
-            
-            print("✓ More realistic test face image created successfully")
-            return True
+            response = requests.get(f"{BASE_URL}/", timeout=TIMEOUT)
+            if response.status_code == 200:
+                data = response.json()
+                log_test("API Health Check", "PASS", f"API is running: {data.get('message', 'OK')}")
+                return True
+            else:
+                log_test("API Health Check", "FAIL", f"Status: {response.status_code}")
+                return False
         except Exception as e:
-            print(f"✗ Failed to create test face image: {e}")
+            log_test("API Health Check", "FAIL", f"Connection error: {str(e)}")
+            return False
+
+    def test_admin_setup(self):
+        """Test admin user creation (Priority 1)"""
+        try:
+            admin_data = {
+                "name": "SmartGate Admin",
+                "phone": "+1234567890",
+                "email": "admin@smartgate.com",
+                "face_image_base64": create_test_image_base64()
+            }
+            
+            response = requests.post(f"{BASE_URL}/setup/admin", json=admin_data, timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success"):
+                    test_data["admin_token"] = data.get("access_token")
+                    test_data["admin_user_id"] = data.get("admin_id")
+                    log_test("Admin Setup", "PASS", f"Admin created with ID: {data.get('admin_id')}")
+                    return True
+                else:
+                    log_test("Admin Setup", "FAIL", f"Response: {data}")
+                    return False
+            elif response.status_code == 400 and "Admin already exists" in response.text:
+                # Admin already exists, try to get token by creating a new admin with different phone
+                admin_data["phone"] = "+1234567891"
+                response = requests.post(f"{BASE_URL}/setup/admin", json=admin_data, timeout=TIMEOUT)
+                if response.status_code == 200:
+                    data = response.json()
+                    test_data["admin_token"] = data.get("access_token")
+                    test_data["admin_user_id"] = data.get("admin_id")
+                    log_test("Admin Setup", "PASS", "Admin already exists, created alternate admin")
+                    return True
+                else:
+                    log_test("Admin Setup", "FAIL", "Admin exists but cannot create alternate")
+                    return False
+            else:
+                log_test("Admin Setup", "FAIL", f"Status: {response.status_code}, Response: {response.text}")
+                return False
+        except Exception as e:
+            log_test("Admin Setup", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_user_enrollment(self):
+        """Test user enrollment with face template (Priority 2)"""
+        try:
+            # Test multiple user roles
+            test_users = [
+                {
+                    "name": "John Resident",
+                    "phone": "+1555000001",
+                    "email": "john@example.com",
+                    "role": "Resident-Owner",
+                    "apartment": "A101",
+                    "device_id": "device_001_john"
+                },
+                {
+                    "name": "Jane Security",
+                    "phone": "+1555000002", 
+                    "email": "jane@security.com",
+                    "role": "Security",
+                    "apartment": None,
+                    "device_id": "device_002_jane"
+                },
+                {
+                    "name": "Bob Staff",
+                    "phone": "+1555000003",
+                    "email": "bob@staff.com", 
+                    "role": "Staff",
+                    "apartment": None,
+                    "device_id": "device_003_bob"
+                }
+            ]
+            
+            success_count = 0
+            for user in test_users:
+                enrollment_data = {
+                    "name": user["name"],
+                    "phone": user["phone"],
+                    "email": user["email"],
+                    "role": user["role"],
+                    "apartment": user["apartment"],
+                    "face_image_base64": create_test_image_base64(),
+                    "device_hash": user["device_id"],
+                    "device_platform": "iOS",
+                    "device_name": f"iPhone - {user['name']}",
+                    "consent_accepted": True,
+                    "liveness_check_passed": True
+                }
+                
+                response = requests.post(f"{BASE_URL}/auth/enroll", json=enrollment_data, timeout=TIMEOUT)
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    if data.get("success"):
+                        test_data["test_users"].append({
+                            "user_id": data.get("user_id"),
+                            "phone": user["phone"],
+                            "name": user["name"],
+                            "role": user["role"],
+                            "device_id": user["device_id"]
+                        })
+                        success_count += 1
+                        log_test(f"User Enrollment - {user['name']}", "PASS", f"User ID: {data.get('user_id')}")
+                    else:
+                        log_test(f"User Enrollment - {user['name']}", "FAIL", f"Response: {data}")
+                else:
+                    log_test(f"User Enrollment - {user['name']}", "FAIL", f"Status: {response.status_code}")
+            
+            if success_count == len(test_users):
+                log_test("User Enrollment Overall", "PASS", f"All {success_count} users enrolled successfully")
+                return True
+            else:
+                log_test("User Enrollment Overall", "FAIL", f"Only {success_count}/{len(test_users)} users enrolled")
+                return False
+                
+        except Exception as e:
+            log_test("User Enrollment", "FAIL", f"Error: {str(e)}")
             return False
     
     def test_api_health(self):
