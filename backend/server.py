@@ -1,4 +1,5 @@
-from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Form
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,9 +7,9 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, EmailStr
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 import base64
 import io
 from PIL import Image
@@ -17,6 +18,11 @@ from deepface import DeepFace
 import cv2
 import tempfile
 from bson import ObjectId
+import hashlib
+import jwt
+from passlib.context import CryptContext
+import secrets
+import re
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -26,68 +32,206 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# Security
+SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'smartgate-secret-key-change-in-production')
+ALGORITHM = "HS256"
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+security = HTTPBearer()
 
-# Create a router with the /api prefix
+# Create the main app
+app = FastAPI(title="SmartGate Security API")
 api_router = APIRouter(prefix="/api")
 
-# Define Models
+# Logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# ==================== MODELS ====================
+
 class UserRole(str):
-    TEACHER = "Teaching Staff"
-    STUDENT = "Student"
-    NON_TEACHING = "Non-Teaching Staff"
-    VISITOR = "Visitor"
-    VENDOR = "Vendor"
+    ADMIN = "Admin"
+    RESIDENT_OWNER = "Resident-Owner"
+    RESIDENT_TENANT = "Resident-Tenant"
+    STAFF = "Staff"
+    SECURITY = "Security"
+    OTHER = "Other"
 
-class UserRegistration(BaseModel):
-    name: str
-    employee_id: str
-    role: str
-    department: str
-    contact: str
-    email: EmailStr
-    photo_base64: str
-    face_encoding: Optional[List[float]] = None
+class EnrollmentStatus(str):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
 
-class UserProfile(BaseModel):
-    id: str
-    name: str
-    employee_id: str
-    role: str
-    department: str
-    contact: str
-    email: EmailStr
-    photo_base64: str
-    created_at: datetime
+class AuthMethod(str):
+    FRT = "FRT"
+    OTP = "OTP"
+    MANUAL = "MANUAL"
 
-class AttendanceRecord(BaseModel):
-    id: str
+class ConsentRecord(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     user_id: str
-    user_name: str
-    employee_id: str
+    consent_text: str
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    ip_address: Optional[str] = None
+    accepted: bool = True
+
+class FaceTemplate(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    face_encoding: List[float]
+    consent_record_id: str
+    quality_score: Optional[float] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    liveness_passed: bool = False
+
+class Device(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    device_hash: str
+    platform: str
+    device_name: Optional[str] = None
+    is_primary: bool = False
+    status: str = "pending"  # pending, approved, rejected
+    last_seen: datetime = Field(default_factory=datetime.utcnow)
+    approved_by: Optional[str] = None
+    approved_at: Optional[datetime] = None
+
+class User(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    phone: str
+    email: Optional[EmailStr] = None
     role: str
-    clock_in: Optional[datetime] = None
-    clock_out: Optional[datetime] = None
-    date: str
-    status: str  # "clocked_in", "clocked_out"
+    apartment: Optional[str] = None
+    community_id: str = "default"
+    status: str = "pending"  # pending, approved, active, blocked
+    primary_device_hash: Optional[str] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
 
-class FaceRecognitionRequest(BaseModel):
-    photo_base64: str
-
-class FaceRecognitionResponse(BaseModel):
-    matched: bool
+class AuthAttempt(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     user_id: Optional[str] = None
-    user_name: Optional[str] = None
-    employee_id: Optional[str] = None
-    role: Optional[str] = None
-    confidence: Optional[float] = None
+    phone: Optional[str] = None
+    method: str  # FRT, OTP, MANUAL
+    device_hash: str
+    result: str  # success, failure, pending
+    reason: Optional[str] = None
+    confidence_score: Optional[float] = None
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    location: Optional[Dict[str, Any]] = None
 
-# Helper functions
+class AdminAction(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    admin_id: str
+    admin_name: str
+    action_type: str
+    target_id: str
+    target_type: str
+    details: Optional[Dict[str, Any]] = None
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+
+class OTPRecord(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    phone: str
+    otp_code: str
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    expires_at: datetime
+    attempts: int = 0
+    verified: bool = False
+
+# ==================== REQUEST/RESPONSE MODELS ====================
+
+class EnrollmentRequest(BaseModel):
+    name: str
+    phone: str
+    email: Optional[EmailStr] = None
+    role: str
+    apartment: Optional[str] = None
+    face_image_base64: str
+    device_hash: str
+    device_platform: str
+    device_name: Optional[str] = None
+    consent_accepted: bool
+    liveness_check_passed: bool = False
+
+class LoginRequest(BaseModel):
+    phone: Optional[str] = None
+    face_image_base64: Optional[str] = None
+    otp_code: Optional[str] = None
+    device_hash: str
+    device_platform: str
+
+class OTPRequest(BaseModel):
+    phone: str
+
+class OTPVerifyRequest(BaseModel):
+    phone: str
+    otp_code: str
+    device_hash: str
+
+class ApprovalRequest(BaseModel):
+    target_id: str
+    target_type: str  # enrollment, device
+    action: str  # approve, reject
+    notes: Optional[str] = None
+
+class AccessDecisionRequest(BaseModel):
+    user_id: str
+    decision: str  # allow, deny
+    reason: Optional[str] = None
+    manual_override: bool = False
+
+# ==================== HELPER FUNCTIONS ====================
+
+def hash_device_id(device_id: str) -> str:
+    """Hash device ID for secure storage"""
+    return hashlib.sha256(device_id.encode()).hexdigest()
+
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+    """Create JWT access token"""
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.utcnow() + expires_delta
+    else:
+        expire = datetime.utcnow() + timedelta(hours=24)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+def verify_token(token: str) -> dict:
+    """Verify JWT token"""
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.JWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    """Dependency to get current authenticated user"""
+    token = credentials.credentials
+    payload = verify_token(token)
+    user_id = payload.get("sub")
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    return user
+
+async def get_current_admin(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    """Dependency to get current admin user"""
+    user = await get_current_user(credentials)
+    if user.get("role") != UserRole.ADMIN:
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user
+
 def base64_to_image(base64_string: str) -> np.ndarray:
     """Convert base64 string to numpy array image"""
     try:
-        # Remove data URL prefix if present
         if ',' in base64_string:
             base64_string = base64_string.split(',')[1]
         
@@ -97,16 +241,14 @@ def base64_to_image(base64_string: str) -> np.ndarray:
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Invalid image format: {str(e)}")
 
-def extract_face_embedding(image_array: np.ndarray) -> List[float]:
-    """Extract face embedding using DeepFace"""
+def extract_face_embedding(image_array: np.ndarray) -> tuple:
+    """Extract face embedding using DeepFace with quality assessment"""
     try:
-        # Save to temporary file
         with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as tmp:
             cv2.imwrite(tmp.name, image_array)
             tmp_path = tmp.name
         
         try:
-            # Extract face embedding
             embedding_objs = DeepFace.represent(
                 img_path=tmp_path,
                 model_name="Facenet",
@@ -114,344 +256,832 @@ def extract_face_embedding(image_array: np.ndarray) -> List[float]:
             )
             
             if embedding_objs:
-                return embedding_objs[0]["embedding"]
+                embedding = embedding_objs[0]["embedding"]
+                # Simple quality score based on face detection confidence
+                quality_score = 0.85  # Placeholder
+                return embedding, quality_score
             else:
-                raise HTTPException(status_code=400, detail="No face detected in the image")
+                raise HTTPException(status_code=400, detail="No face detected")
         finally:
             os.unlink(tmp_path)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Face detection failed: {str(e)}")
 
-def compare_faces(embedding1: List[float], embedding2: List[float], threshold: float = 0.6) -> tuple:
-    """Compare two face embeddings and return similarity"""
+def compare_faces(embedding1: List[float], embedding2: List[float]) -> tuple:
+    """Compare two face embeddings"""
     from scipy.spatial.distance import cosine
     distance = cosine(embedding1, embedding2)
     similarity = 1 - distance
-    matched = distance < threshold
-    return matched, similarity
+    confidence = similarity * 100
+    matched = distance < 0.6
+    return matched, confidence
 
-# Routes
+async def log_auth_attempt(user_id: Optional[str], phone: Optional[str], method: str, 
+                          device_hash: str, result: str, reason: Optional[str] = None,
+                          confidence: Optional[float] = None):
+    """Log authentication attempt"""
+    attempt = AuthAttempt(
+        user_id=user_id,
+        phone=phone,
+        method=method,
+        device_hash=device_hash,
+        result=result,
+        reason=reason,
+        confidence_score=confidence
+    )
+    await db.auth_attempts.insert_one(attempt.dict())
+
+async def log_admin_action(admin_id: str, admin_name: str, action_type: str, 
+                          target_id: str, target_type: str, details: Optional[Dict] = None):
+    """Log admin action for audit trail"""
+    action = AdminAction(
+        admin_id=admin_id,
+        admin_name=admin_name,
+        action_type=action_type,
+        target_id=target_id,
+        target_type=target_type,
+        details=details
+    )
+    await db.admin_actions.insert_one(action.dict())
+
+def generate_otp() -> str:
+    """Generate 6-digit OTP"""
+    return str(secrets.randbelow(1000000)).zfill(6)
+
+# ==================== ROUTES ====================
+
 @api_router.get("/")
 async def root():
-    return {"message": "Facial Recognition Attendance System API"}
+    return {"message": "SmartGate Security API", "version": "1.0.0"}
 
-@api_router.post("/register", response_model=dict)
-async def register_user(user: UserRegistration):
-    """Register a new user with facial recognition"""
+# ==================== ENROLLMENT ====================
+
+@api_router.post("/auth/enroll")
+async def enroll_user(request: EnrollmentRequest):
+    """Enroll a new user with face template and device"""
     try:
-        # Check if employee_id already exists
-        existing_user = await db.users.find_one({"employee_id": user.employee_id})
-        if existing_user:
-            raise HTTPException(status_code=400, detail="Employee ID already exists")
+        # Validate phone
+        if not re.match(r'^\+?1?\d{10,15}$', request.phone):
+            raise HTTPException(status_code=400, detail="Invalid phone number")
         
-        # Convert base64 image to numpy array
-        image_array = base64_to_image(user.photo_base64)
+        # Check if user already exists
+        existing_user = await db.users.find_one({"phone": request.phone})
+        if existing_user:
+            raise HTTPException(status_code=400, detail="User already enrolled")
+        
+        # Check consent
+        if not request.consent_accepted:
+            raise HTTPException(status_code=400, detail="Consent required for enrollment")
         
         # Extract face embedding
-        face_embedding = extract_face_embedding(image_array)
+        image_array = base64_to_image(request.face_image_base64)
+        face_encoding, quality_score = extract_face_embedding(image_array)
         
-        # Create user document
-        user_doc = {
-            "id": str(uuid.uuid4()),
-            "name": user.name,
-            "employee_id": user.employee_id,
-            "role": user.role,
-            "department": user.department,
-            "contact": user.contact,
-            "email": user.email,
-            "photo_base64": user.photo_base64,
-            "face_encoding": face_embedding,
-            "created_at": datetime.utcnow()
-        }
+        # Create user
+        user = User(
+            name=request.name,
+            phone=request.phone,
+            email=request.email,
+            role=request.role,
+            apartment=request.apartment,
+            status=EnrollmentStatus.PENDING,
+            primary_device_hash=hash_device_id(request.device_hash)
+        )
+        await db.users.insert_one(user.dict())
         
-        # Insert into database
-        await db.users.insert_one(user_doc)
+        # Store consent record
+        consent = ConsentRecord(
+            user_id=user.id,
+            consent_text="I consent to the collection and processing of my facial biometric data for authentication purposes.",
+            accepted=True
+        )
+        await db.consent_records.insert_one(consent.dict())
         
-        return {
-            "success": True,
-            "message": "User registered successfully",
-            "user_id": user_doc["id"],
-            "name": user.name
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Registration failed: {str(e)}")
-
-@api_router.post("/recognize", response_model=FaceRecognitionResponse)
-async def recognize_face(request: FaceRecognitionRequest):
-    """Recognize face from image"""
-    try:
-        # Convert base64 image to numpy array
-        image_array = base64_to_image(request.photo_base64)
+        # Store face template
+        template = FaceTemplate(
+            user_id=user.id,
+            face_encoding=face_encoding,
+            consent_record_id=consent.id,
+            quality_score=quality_score,
+            liveness_passed=request.liveness_check_passed
+        )
+        await db.face_templates.insert_one(template.dict())
         
-        # Extract face embedding from input image
-        input_embedding = extract_face_embedding(image_array)
+        # Register device
+        device = Device(
+            user_id=user.id,
+            device_hash=hash_device_id(request.device_hash),
+            platform=request.device_platform,
+            device_name=request.device_name,
+            is_primary=True,
+            status="pending"
+        )
+        await db.devices.insert_one(device.dict())
         
-        # Get all users from database
-        users = await db.users.find().to_list(1000)
-        
-        if not users:
-            return FaceRecognitionResponse(
-                matched=False,
-                confidence=0.0
-            )
-        
-        # Find best match
-        best_match = None
-        best_similarity = 0.0
-        threshold = 0.6
-        
-        for user in users:
-            if "face_encoding" in user and user["face_encoding"]:
-                matched, similarity = compare_faces(
-                    input_embedding,
-                    user["face_encoding"],
-                    threshold
-                )
-                
-                if matched and similarity > best_similarity:
-                    best_similarity = similarity
-                    best_match = user
-        
-        if best_match:
-            return FaceRecognitionResponse(
-                matched=True,
-                user_id=best_match["id"],
-                user_name=best_match["name"],
-                employee_id=best_match["employee_id"],
-                role=best_match["role"],
-                confidence=float(best_similarity)
-            )
-        else:
-            return FaceRecognitionResponse(
-                matched=False,
-                confidence=0.0
-            )
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Face recognition failed: {str(e)}")
-
-@api_router.post("/attendance/clock-in")
-async def clock_in(request: FaceRecognitionRequest):
-    """Clock in using facial recognition"""
-    try:
-        # Recognize face
-        recognition_result = await recognize_face(request)
-        
-        if not recognition_result.matched:
-            raise HTTPException(status_code=404, detail="Face not recognized")
-        
-        # Check if user role can mark attendance
-        allowed_roles = ["Teaching Staff", "Student", "Non-Teaching Staff"]
-        if recognition_result.role not in allowed_roles:
-            raise HTTPException(
-                status_code=403,
-                detail=f"{recognition_result.role}s cannot mark attendance"
-            )
-        
-        # Check if already clocked in today
-        today = datetime.utcnow().strftime("%Y-%m-%d")
-        existing_record = await db.attendance.find_one({
-            "user_id": recognition_result.user_id,
-            "date": today,
-            "status": "clocked_in"
-        })
-        
-        if existing_record:
-            raise HTTPException(
-                status_code=400,
-                detail="Already clocked in today. Please clock out first."
-            )
-        
-        # Create attendance record
-        attendance_doc = {
-            "id": str(uuid.uuid4()),
-            "user_id": recognition_result.user_id,
-            "user_name": recognition_result.user_name,
-            "employee_id": recognition_result.employee_id,
-            "role": recognition_result.role,
-            "clock_in": datetime.utcnow(),
-            "clock_out": None,
-            "date": today,
-            "status": "clocked_in"
-        }
-        
-        await db.attendance.insert_one(attendance_doc)
-        
-        return {
-            "success": True,
-            "message": f"Welcome {recognition_result.user_name}! Clocked in successfully.",
-            "user_name": recognition_result.user_name,
-            "clock_in_time": attendance_doc["clock_in"],
-            "confidence": recognition_result.confidence
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Clock in failed: {str(e)}")
-
-@api_router.post("/attendance/clock-out")
-async def clock_out(request: FaceRecognitionRequest):
-    """Clock out using facial recognition"""
-    try:
-        # Recognize face
-        recognition_result = await recognize_face(request)
-        
-        if not recognition_result.matched:
-            raise HTTPException(status_code=404, detail="Face not recognized")
-        
-        # Check if user role can mark attendance
-        allowed_roles = ["Teaching Staff", "Student", "Non-Teaching Staff"]
-        if recognition_result.role not in allowed_roles:
-            raise HTTPException(
-                status_code=403,
-                detail=f"{recognition_result.role}s cannot mark attendance"
-            )
-        
-        # Find today's clock-in record
-        today = datetime.utcnow().strftime("%Y-%m-%d")
-        existing_record = await db.attendance.find_one({
-            "user_id": recognition_result.user_id,
-            "date": today,
-            "status": "clocked_in"
-        })
-        
-        if not existing_record:
-            raise HTTPException(
-                status_code=400,
-                detail="No clock-in record found. Please clock in first."
-            )
-        
-        # Update record
-        await db.attendance.update_one(
-            {"_id": existing_record["_id"]},
-            {
-                "$set": {
-                    "clock_out": datetime.utcnow(),
-                    "status": "clocked_out"
-                }
-            }
+        # Log enrollment
+        await log_auth_attempt(
+            user_id=user.id,
+            phone=user.phone,
+            method="ENROLLMENT",
+            device_hash=device.device_hash,
+            result="pending",
+            reason="Awaiting admin approval"
         )
         
         return {
             "success": True,
-            "message": f"Goodbye {recognition_result.user_name}! Clocked out successfully.",
-            "user_name": recognition_result.user_name,
-            "clock_in_time": existing_record["clock_in"],
-            "clock_out_time": datetime.utcnow(),
-            "confidence": recognition_result.confidence
+            "message": "Enrollment submitted for approval",
+            "user_id": user.id,
+            "status": "pending"
         }
+    
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Clock out failed: {str(e)}")
+        logger.error(f"Enrollment error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Enrollment failed: {str(e)}")
 
-@api_router.get("/attendance/history/{user_id}")
-async def get_user_attendance_history(user_id: str):
-    """Get attendance history for a specific user"""
+# ==================== AUTHENTICATION ====================
+
+@api_router.post("/auth/verify")
+async def verify_face(request: LoginRequest):
+    """Verify user via face recognition"""
     try:
-        records = await db.attendance.find(
-            {"user_id": user_id}
-        ).sort("clock_in", -1).to_list(100)
+        if not request.face_image_base64:
+            raise HTTPException(status_code=400, detail="Face image required")
+        
+        # Extract face embedding from input
+        image_array = base64_to_image(request.face_image_base64)
+        input_encoding, _ = extract_face_embedding(image_array)
+        
+        device_hash = hash_device_id(request.device_hash)
+        
+        # Find all active users with face templates
+        users = await db.users.find({"status": "approved"}).to_list(10000)
+        
+        best_match = None
+        best_confidence = 0.0
+        
+        for user in users:
+            # Get user's face template
+            template = await db.face_templates.find_one({"user_id": user["id"]})
+            if not template:
+                continue
+            
+            matched, confidence = compare_faces(input_encoding, template["face_encoding"])
+            
+            if matched and confidence > best_confidence:
+                best_confidence = confidence
+                best_match = user
+        
+        if not best_match:
+            await log_auth_attempt(
+                user_id=None,
+                phone=request.phone,
+                method=AuthMethod.FRT,
+                device_hash=device_hash,
+                result="failure",
+                reason="Face not recognized"
+            )
+            raise HTTPException(status_code=404, detail="Face not recognized")
+        
+        # Check device
+        device = await db.devices.find_one({
+            "user_id": best_match["id"],
+            "device_hash": device_hash
+        })
+        
+        if not device:
+            # New device - requires approval
+            await log_auth_attempt(
+                user_id=best_match["id"],
+                phone=best_match["phone"],
+                method=AuthMethod.FRT,
+                device_hash=device_hash,
+                result="pending",
+                reason="New device requires approval",
+                confidence=best_confidence
+            )
+            return {
+                "success": False,
+                "requires_approval": True,
+                "message": "New device detected. OTP verification required.",
+                "user_id": best_match["id"],
+                "confidence": best_confidence
+            }
+        
+        if device["status"] != "approved":
+            raise HTTPException(status_code=403, detail="Device not approved")
+        
+        # Update device last seen
+        await db.devices.update_one(
+            {"id": device["id"]},
+            {"$set": {"last_seen": datetime.utcnow()}}
+        )
+        
+        # Log successful auth
+        await log_auth_attempt(
+            user_id=best_match["id"],
+            phone=best_match["phone"],
+            method=AuthMethod.FRT,
+            device_hash=device_hash,
+            result="success",
+            confidence=best_confidence
+        )
+        
+        # Generate token
+        token = create_access_token({"sub": best_match["id"], "role": best_match["role"]})
         
         return {
             "success": True,
-            "records": [
-                {
-                    "id": record["id"],
-                    "user_name": record["user_name"],
-                    "date": record["date"],
-                    "clock_in": record["clock_in"],
-                    "clock_out": record.get("clock_out"),
-                    "status": record["status"]
-                }
-                for record in records
-            ]
+            "user_id": best_match["id"],
+            "name": best_match["name"],
+            "role": best_match["role"],
+            "confidence": best_confidence,
+            "access_token": token,
+            "token_type": "bearer"
         }
+    
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to fetch history: {str(e)}")
+        logger.error(f"Verification error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Verification failed: {str(e)}")
 
-@api_router.get("/attendance/all")
-async def get_all_attendance():
-    """Get all attendance records (Admin view)"""
+@api_router.post("/auth/otp/request")
+async def request_otp(request: OTPRequest):
+    """Request OTP (mocked for MVP)"""
     try:
-        records = await db.attendance.find().sort("clock_in", -1).to_list(500)
-        
-        return {
-            "success": True,
-            "records": [
-                {
-                    "id": record["id"],
-                    "user_name": record["user_name"],
-                    "employee_id": record["employee_id"],
-                    "role": record["role"],
-                    "date": record["date"],
-                    "clock_in": record["clock_in"],
-                    "clock_out": record.get("clock_out"),
-                    "status": record["status"]
-                }
-                for record in records
-            ]
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to fetch attendance: {str(e)}")
-
-@api_router.get("/users/{user_id}")
-async def get_user_profile(user_id: str):
-    """Get user profile by ID"""
-    try:
-        user = await db.users.find_one({"id": user_id})
-        
+        # Check if user exists
+        user = await db.users.find_one({"phone": request.phone})
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
         
+        # Check rate limiting
+        recent_otps = await db.otp_records.count_documents({
+            "phone": request.phone,
+            "created_at": {"$gte": datetime.utcnow() - timedelta(minutes=5)}
+        })
+        
+        if recent_otps >= 3:
+            raise HTTPException(status_code=429, detail="Too many OTP requests. Try again later.")
+        
+        # Generate OTP
+        otp_code = generate_otp()
+        
+        # Store OTP
+        otp_record = OTPRecord(
+            phone=request.phone,
+            otp_code=otp_code,
+            expires_at=datetime.utcnow() + timedelta(minutes=5)
+        )
+        await db.otp_records.insert_one(otp_record.dict())
+        
+        # Mock SMS - In production, integrate with Twilio/AWS SNS
+        logger.info(f"Mock OTP for {request.phone}: {otp_code}")
+        
         return {
             "success": True,
-            "user": {
-                "id": user["id"],
-                "name": user["name"],
-                "employee_id": user["employee_id"],
-                "role": user["role"],
-                "department": user["department"],
-                "contact": user["contact"],
-                "email": user["email"],
-                "photo_base64": user["photo_base64"],
-                "created_at": user["created_at"]
-            }
+            "message": "OTP sent successfully",
+            "otp_for_testing": otp_code,  # Remove in production
+            "expires_in": 300
         }
+    
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to fetch user: {str(e)}")
+        logger.error(f"OTP request error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to send OTP")
 
-@api_router.get("/users")
-async def get_all_users():
-    """Get all registered users"""
+@api_router.post("/auth/otp/verify")
+async def verify_otp(request: OTPVerifyRequest):
+    """Verify OTP and login"""
     try:
-        users = await db.users.find().sort("created_at", -1).to_list(500)
+        # Find valid OTP
+        otp_record = await db.otp_records.find_one({
+            "phone": request.phone,
+            "otp_code": request.otp_code,
+            "verified": False,
+            "expires_at": {"$gt": datetime.utcnow()}
+        })
+        
+        if not otp_record:
+            await log_auth_attempt(
+                user_id=None,
+                phone=request.phone,
+                method=AuthMethod.OTP,
+                device_hash=hash_device_id(request.device_hash),
+                result="failure",
+                reason="Invalid or expired OTP"
+            )
+            raise HTTPException(status_code=401, detail="Invalid or expired OTP")
+        
+        # Check attempts
+        if otp_record["attempts"] >= 3:
+            raise HTTPException(status_code=403, detail="Too many failed attempts")
+        
+        # Mark as verified
+        await db.otp_records.update_one(
+            {"id": otp_record["id"]},
+            {"$set": {"verified": True}}
+        )
+        
+        # Get user
+        user = await db.users.find_one({"phone": request.phone})
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        
+        device_hash = hash_device_id(request.device_hash)
+        
+        # Check/register device
+        device = await db.devices.find_one({
+            "user_id": user["id"],
+            "device_hash": device_hash
+        })
+        
+        if not device:
+            # Register new device (needs admin approval for multi-device)
+            device = Device(
+                user_id=user["id"],
+                device_hash=device_hash,
+                platform="unknown",
+                status="pending"
+            )
+            await db.devices.insert_one(device.dict())
+        
+        # Log successful OTP auth
+        await log_auth_attempt(
+            user_id=user["id"],
+            phone=user["phone"],
+            method=AuthMethod.OTP,
+            device_hash=device_hash,
+            result="success"
+        )
+        
+        # Generate token
+        token = create_access_token({"sub": user["id"], "role": user["role"]})
+        
+        return {
+            "success": True,
+            "user_id": user["id"],
+            "name": user["name"],
+            "role": user["role"],
+            "access_token": token,
+            "token_type": "bearer",
+            "device_status": device.get("status", "pending") if isinstance(device, dict) else device.status
+        }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"OTP verification error: {str(e)}")
+        raise HTTPException(status_code=500, detail="OTP verification failed")
+
+# ==================== ADMIN ENDPOINTS ====================
+
+@api_router.get("/admin/enrollments")
+async def get_pending_enrollments(current_user: dict = Depends(get_current_admin)):
+    """Get pending enrollment requests"""
+    try:
+        pending_users = await db.users.find({"status": "pending"}).sort("created_at", -1).to_list(1000)
+        
+        enriched_users = []
+        for user in pending_users:
+            # Get face template info
+            template = await db.face_templates.find_one({"user_id": user["id"]})
+            # Get device info
+            device = await db.devices.find_one({"user_id": user["id"]})
+            
+            enriched_users.append({
+                "id": user["id"],
+                "name": user["name"],
+                "phone": user["phone"],
+                "email": user.get("email"),
+                "role": user["role"],
+                "apartment": user.get("apartment"),
+                "status": user["status"],
+                "created_at": user["created_at"],
+                "has_face_template": template is not None,
+                "liveness_passed": template.get("liveness_passed") if template else False,
+                "device_platform": device.get("platform") if device else None
+            })
+        
+        return {
+            "success": True,
+            "enrollments": enriched_users,
+            "count": len(enriched_users)
+        }
+    
+    except Exception as e:
+        logger.error(f"Get enrollments error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch enrollments")
+
+@api_router.post("/admin/approve")
+async def approve_enrollment(request: ApprovalRequest, current_user: dict = Depends(get_current_admin)):
+    """Approve or reject enrollment/device"""
+    try:
+        if request.target_type == "enrollment":
+            # Approve user enrollment
+            user = await db.users.find_one({"id": request.target_id})
+            if not user:
+                raise HTTPException(status_code=404, detail="User not found")
+            
+            new_status = "approved" if request.action == "approve" else "rejected"
+            
+            await db.users.update_one(
+                {"id": request.target_id},
+                {"$set": {"status": new_status, "updated_at": datetime.utcnow()}}
+            )
+            
+            # If approved, also approve primary device
+            if request.action == "approve":
+                await db.devices.update_one(
+                    {"user_id": request.target_id, "is_primary": True},
+                    {"$set": {
+                        "status": "approved",
+                        "approved_by": current_user["id"],
+                        "approved_at": datetime.utcnow()
+                    }}
+                )
+            
+            # Log admin action
+            await log_admin_action(
+                admin_id=current_user["id"],
+                admin_name=current_user["name"],
+                action_type=f"{request.action}_enrollment",
+                target_id=request.target_id,
+                target_type="user",
+                details={"notes": request.notes}
+            )
+            
+            return {
+                "success": True,
+                "message": f"Enrollment {request.action}d successfully"
+            }
+        
+        elif request.target_type == "device":
+            # Approve device
+            device = await db.devices.find_one({"id": request.target_id})
+            if not device:
+                raise HTTPException(status_code=404, detail="Device not found")
+            
+            new_status = "approved" if request.action == "approve" else "rejected"
+            
+            await db.devices.update_one(
+                {"id": request.target_id},
+                {"$set": {
+                    "status": new_status,
+                    "approved_by": current_user["id"],
+                    "approved_at": datetime.utcnow()
+                }}
+            )
+            
+            await log_admin_action(
+                admin_id=current_user["id"],
+                admin_name=current_user["name"],
+                action_type=f"{request.action}_device",
+                target_id=request.target_id,
+                target_type="device",
+                details={"notes": request.notes}
+            )
+            
+            return {
+                "success": True,
+                "message": f"Device {request.action}d successfully"
+            }
+        
+        else:
+            raise HTTPException(status_code=400, detail="Invalid target type")
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Approval error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Approval failed")
+
+@api_router.get("/admin/users")
+async def get_all_users(current_user: dict = Depends(get_current_admin),
+                       status: Optional[str] = None,
+                       role: Optional[str] = None):
+    """Get all users with filters"""
+    try:
+        query = {}
+        if status:
+            query["status"] = status
+        if role:
+            query["role"] = role
+        
+        users = await db.users.find(query).sort("created_at", -1).to_list(10000)
         
         return {
             "success": True,
             "users": [
                 {
-                    "id": user["id"],
-                    "name": user["name"],
-                    "employee_id": user["employee_id"],
-                    "role": user["role"],
-                    "department": user["department"],
-                    "email": user["email"]
+                    "id": u["id"],
+                    "name": u["name"],
+                    "phone": u["phone"],
+                    "email": u.get("email"),
+                    "role": u["role"],
+                    "apartment": u.get("apartment"),
+                    "status": u["status"],
+                    "created_at": u["created_at"]
                 }
-                for user in users
+                for u in users
+            ],
+            "count": len(users)
+        }
+    
+    except Exception as e:
+        logger.error(f"Get users error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch users")
+
+@api_router.get("/admin/devices/pending")
+async def get_pending_devices(current_user: dict = Depends(get_current_admin)):
+    """Get pending device approvals"""
+    try:
+        pending_devices = await db.devices.find({"status": "pending"}).to_list(1000)
+        
+        enriched_devices = []
+        for device in pending_devices:
+            user = await db.users.find_one({"id": device["user_id"]})
+            if user:
+                enriched_devices.append({
+                    "device_id": device["id"],
+                    "user_id": device["user_id"],
+                    "user_name": user["name"],
+                    "user_phone": user["phone"],
+                    "user_role": user["role"],
+                    "platform": device["platform"],
+                    "device_name": device.get("device_name"),
+                    "is_primary": device["is_primary"],
+                    "created_at": device.get("last_seen")
+                })
+        
+        return {
+            "success": True,
+            "devices": enriched_devices,
+            "count": len(enriched_devices)
+        }
+    
+    except Exception as e:
+        logger.error(f"Get pending devices error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch pending devices")
+
+@api_router.get("/admin/audit-logs")
+async def get_audit_logs(current_user: dict = Depends(get_current_admin),
+                        limit: int = 100,
+                        method: Optional[str] = None):
+    """Get authentication audit logs"""
+    try:
+        query = {}
+        if method:
+            query["method"] = method
+        
+        logs = await db.auth_attempts.find(query).sort("timestamp", -1).limit(limit).to_list(limit)
+        
+        return {
+            "success": True,
+            "logs": [
+                {
+                    "id": log["id"],
+                    "user_id": log.get("user_id"),
+                    "phone": log.get("phone"),
+                    "method": log["method"],
+                    "result": log["result"],
+                    "reason": log.get("reason"),
+                    "confidence": log.get("confidence_score"),
+                    "timestamp": log["timestamp"]
+                }
+                for log in logs
+            ],
+            "count": len(logs)
+        }
+    
+    except Exception as e:
+        logger.error(f"Get audit logs error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch audit logs")
+
+@api_router.get("/admin/stats")
+async def get_admin_stats(current_user: dict = Depends(get_current_admin)):
+    """Get dashboard statistics"""
+    try:
+        total_users = await db.users.count_documents({})
+        pending_enrollments = await db.users.count_documents({"status": "pending"})
+        approved_users = await db.users.count_documents({"status": "approved"})
+        pending_devices = await db.devices.count_documents({"status": "pending"})
+        
+        # Recent failed authentications
+        failed_auths_24h = await db.auth_attempts.count_documents({
+            "result": "failure",
+            "timestamp": {"$gte": datetime.utcnow() - timedelta(hours=24)}
+        })
+        
+        # FRT vs OTP usage
+        frt_count = await db.auth_attempts.count_documents({"method": "FRT", "result": "success"})
+        otp_count = await db.auth_attempts.count_documents({"method": "OTP", "result": "success"})
+        
+        return {
+            "success": True,
+            "stats": {
+                "total_users": total_users,
+                "pending_enrollments": pending_enrollments,
+                "approved_users": approved_users,
+                "pending_devices": pending_devices,
+                "failed_auths_24h": failed_auths_24h,
+                "frt_authentications": frt_count,
+                "otp_authentications": otp_count,
+                "frt_adoption_rate": round((frt_count / (frt_count + otp_count) * 100), 2) if (frt_count + otp_count) > 0 else 0
+            }
+        }
+    
+    except Exception as e:
+        logger.error(f"Get stats error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch statistics")
+
+# ==================== SECURITY GATE ENDPOINTS ====================
+
+@api_router.get("/security/access-requests")
+async def get_access_requests(current_user: dict = Depends(get_current_user)):
+    """Get recent access attempts for gate security staff"""
+    try:
+        if current_user.get("role") not in [UserRole.SECURITY, UserRole.ADMIN]:
+            raise HTTPException(status_code=403, detail="Security access required")
+        
+        # Get recent auth attempts
+        recent_attempts = await db.auth_attempts.find().sort("timestamp", -1).limit(50).to_list(50)
+        
+        enriched_attempts = []
+        for attempt in recent_attempts:
+            user_data = None
+            if attempt.get("user_id"):
+                user = await db.users.find_one({"id": attempt["user_id"]})
+                if user:
+                    user_data = {
+                        "name": user["name"],
+                        "role": user["role"],
+                        "apartment": user.get("apartment")
+                    }
+            
+            enriched_attempts.append({
+                "id": attempt["id"],
+                "user_id": attempt.get("user_id"),
+                "user": user_data,
+                "method": attempt["method"],
+                "result": attempt["result"],
+                "confidence": attempt.get("confidence_score"),
+                "timestamp": attempt["timestamp"]
+            })
+        
+        return {
+            "success": True,
+            "requests": enriched_attempts
+        }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Get access requests error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch access requests")
+
+@api_router.post("/security/decision")
+async def make_access_decision(request: AccessDecisionRequest, current_user: dict = Depends(get_current_user)):
+    """Security staff makes access decision"""
+    try:
+        if current_user.get("role") not in [UserRole.SECURITY, UserRole.ADMIN]:
+            raise HTTPException(status_code=403, detail="Security access required")
+        
+        # Log the manual decision
+        await log_admin_action(
+            admin_id=current_user["id"],
+            admin_name=current_user["name"],
+            action_type="access_decision",
+            target_id=request.user_id,
+            target_type="user",
+            details={
+                "decision": request.decision,
+                "reason": request.reason,
+                "manual_override": request.manual_override
+            }
+        )
+        
+        return {
+            "success": True,
+            "message": f"Access {request.decision}ed",
+            "decision": request.decision
+        }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Access decision error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to record decision")
+
+# ==================== USER ENDPOINTS ====================
+
+@api_router.get("/user/profile")
+async def get_user_profile(current_user: dict = Depends(get_current_user)):
+    """Get current user's profile"""
+    try:
+        # Get devices
+        devices = await db.devices.find({"user_id": current_user["id"]}).to_list(10)
+        
+        # Get recent auth attempts
+        recent_auths = await db.auth_attempts.find(
+            {"user_id": current_user["id"]}
+        ).sort("timestamp", -1).limit(10).to_list(10)
+        
+        return {
+            "success": True,
+            "profile": {
+                "id": current_user["id"],
+                "name": current_user["name"],
+                "phone": current_user["phone"],
+                "email": current_user.get("email"),
+                "role": current_user["role"],
+                "apartment": current_user.get("apartment"),
+                "status": current_user["status"],
+                "created_at": current_user["created_at"]
+            },
+            "devices": [
+                {
+                    "id": d["id"],
+                    "platform": d["platform"],
+                    "device_name": d.get("device_name"),
+                    "is_primary": d["is_primary"],
+                    "status": d["status"],
+                    "last_seen": d["last_seen"]
+                }
+                for d in devices
+            ],
+            "recent_access": [
+                {
+                    "method": auth["method"],
+                    "result": auth["result"],
+                    "timestamp": auth["timestamp"]
+                }
+                for auth in recent_auths
             ]
         }
+    
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to fetch users: {str(e)}")
+        logger.error(f"Get profile error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch profile")
 
-# Include the router in the main app
+# ==================== SETUP ADMIN (for testing) ====================
+
+@api_router.post("/setup/admin")
+async def create_admin_user(admin_data: dict):
+    """Create admin user (for initial setup only)"""
+    try:
+        # Check if any admin exists
+        existing_admin = await db.users.find_one({"role": UserRole.ADMIN})
+        if existing_admin:
+            raise HTTPException(status_code=400, detail="Admin already exists")
+        
+        # Create admin user
+        admin = User(
+            name=admin_data.get("name", "Admin"),
+            phone=admin_data.get("phone", "+1234567890"),
+            email=admin_data.get("email"),
+            role=UserRole.ADMIN,
+            status="approved"
+        )
+        await db.users.insert_one(admin.dict())
+        
+        # Create face template with dummy data for admin
+        if admin_data.get("face_image_base64"):
+            image_array = base64_to_image(admin_data["face_image_base64"])
+            face_encoding, quality = extract_face_embedding(image_array)
+            
+            template = FaceTemplate(
+                user_id=admin.id,
+                face_encoding=face_encoding,
+                consent_record_id="admin-setup",
+                liveness_passed=True
+            )
+            await db.face_templates.insert_one(template.dict())
+        
+        # Generate token for admin
+        token = create_access_token({"sub": admin.id, "role": admin.role})
+        
+        return {
+            "success": True,
+            "message": "Admin created successfully",
+            "admin_id": admin.id,
+            "access_token": token,
+            "token_type": "bearer"
+        }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Admin creation error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to create admin")
+
+# Include router
 app.include_router(api_router)
 
+# CORS
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
@@ -459,13 +1089,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
