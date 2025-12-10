@@ -371,15 +371,18 @@ backend_smartgate:
 
   - task: "Admin Login Endpoint"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "POST /api/auth/admin/login - New admin login endpoint supporting face and OTP authentication. Also fixed /api/setup/admin to return token for existing admins."
+      - working: true
+        agent: "testing"
+        comment: "PASSED - Admin authentication fix verified. POST /api/setup/admin now returns access token for existing admin. Admin token obtained successfully and works for all admin endpoints."
 
   - task: "Admin - Pending Enrollments"
     implemented: true
