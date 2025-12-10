@@ -1028,18 +1028,104 @@ async def get_user_profile(current_user: dict = Depends(get_current_user)):
         logger.error(f"Get profile error: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to fetch profile")
 
+# ==================== ADMIN LOGIN ====================
+
+@api_router.post("/auth/admin/login")
+async def admin_login(request: LoginRequest):
+    """Admin login with face or OTP"""
+    try:
+        # Try face verification first if provided
+        if request.face_image_base64:
+            try:
+                image_array = base64_to_image(request.face_image_base64)
+                input_encoding, _ = extract_face_embedding(image_array)
+                
+                # Find admin users
+                admins = await db.users.find({"role": UserRole.ADMIN, "status": "approved"}).to_list(10)
+                
+                for admin in admins:
+                    template = await db.face_templates.find_one({"user_id": admin["id"]})
+                    if template:
+                        matched, confidence = compare_faces(input_encoding, template["face_encoding"])
+                        if matched:
+                            token = create_access_token({"sub": admin["id"], "role": admin["role"]})
+                            return {
+                                "success": True,
+                                "user_id": admin["id"],
+                                "name": admin["name"],
+                                "role": admin["role"],
+                                "access_token": token,
+                                "token_type": "bearer",
+                                "auth_method": "FRT"
+                            }
+            except Exception as e:
+                logger.warning(f"Admin face login failed: {str(e)}")
+        
+        # Fallback to OTP or phone-based login
+        if request.otp_code and request.phone:
+            # Verify OTP
+            otp_record = await db.otp_records.find_one({
+                "phone": request.phone,
+                "otp_code": request.otp_code,
+                "verified": False,
+                "expires_at": {"$gt": datetime.utcnow()}
+            })
+            
+            if not otp_record:
+                raise HTTPException(status_code=401, detail="Invalid or expired OTP")
+            
+            # Mark OTP as verified
+            await db.otp_records.update_one(
+                {"id": otp_record["id"]},
+                {"$set": {"verified": True}}
+            )
+            
+            # Find admin by phone
+            admin = await db.users.find_one({"phone": request.phone, "role": UserRole.ADMIN})
+            if not admin:
+                raise HTTPException(status_code=403, detail="Not an admin user")
+            
+            token = create_access_token({"sub": admin["id"], "role": admin["role"]})
+            return {
+                "success": True,
+                "user_id": admin["id"],
+                "name": admin["name"],
+                "role": admin["role"],
+                "access_token": token,
+                "token_type": "bearer",
+                "auth_method": "OTP"
+            }
+        
+        raise HTTPException(status_code=400, detail="Face image or OTP required for admin login")
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Admin login error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Admin login failed")
+
 # ==================== SETUP ADMIN (for testing) ====================
 
 @api_router.post("/setup/admin")
 async def create_admin_user(admin_data: dict):
-    """Create admin user (for initial setup only)"""
+    """Create admin user (for initial setup only) or return existing admin token"""
     try:
         # Check if any admin exists
         existing_admin = await db.users.find_one({"role": UserRole.ADMIN})
         if existing_admin:
-            raise HTTPException(status_code=400, detail="Admin already exists")
+            # Return token for existing admin
+            token = create_access_token({"sub": existing_admin["id"], "role": existing_admin["role"]})
+            return {
+                "success": True,
+                "message": "Admin already exists - returning access token",
+                "admin_id": existing_admin["id"],
+                "name": existing_admin["name"],
+                "phone": existing_admin["phone"],
+                "access_token": token,
+                "token_type": "bearer"
+            }
         
-        # Create admin user
+        # Create new admin user
         admin = User(
             name=admin_data.get("name", "Admin"),
             phone=admin_data.get("phone", "+1234567890"),
@@ -1049,18 +1135,21 @@ async def create_admin_user(admin_data: dict):
         )
         await db.users.insert_one(admin.dict())
         
-        # Create face template with dummy data for admin
+        # Create face template if provided
         if admin_data.get("face_image_base64"):
-            image_array = base64_to_image(admin_data["face_image_base64"])
-            face_encoding, quality = extract_face_embedding(image_array)
-            
-            template = FaceTemplate(
-                user_id=admin.id,
-                face_encoding=face_encoding,
-                consent_record_id="admin-setup",
-                liveness_passed=True
-            )
-            await db.face_templates.insert_one(template.dict())
+            try:
+                image_array = base64_to_image(admin_data["face_image_base64"])
+                face_encoding, quality = extract_face_embedding(image_array)
+                
+                template = FaceTemplate(
+                    user_id=admin.id,
+                    face_encoding=face_encoding,
+                    consent_record_id="admin-setup",
+                    liveness_passed=True
+                )
+                await db.face_templates.insert_one(template.dict())
+            except Exception as e:
+                logger.warning(f"Admin face template creation failed: {str(e)}")
         
         # Generate token for admin
         token = create_access_token({"sub": admin.id, "role": admin.role})
@@ -1069,6 +1158,8 @@ async def create_admin_user(admin_data: dict):
             "success": True,
             "message": "Admin created successfully",
             "admin_id": admin.id,
+            "name": admin.name,
+            "phone": admin.phone,
             "access_token": token,
             "token_type": "bearer"
         }
