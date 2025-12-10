@@ -110,10 +110,13 @@ class SmartGateSecurityTester:
     def test_admin_setup(self):
         """Test admin user creation (Priority 1)"""
         try:
+            import random
+            # Use a random phone number to avoid conflicts
+            random_suffix = random.randint(1000, 9999)
             admin_data = {
                 "name": "SmartGate Admin",
-                "phone": "+1234567890",
-                "email": "admin@smartgate.com",
+                "phone": f"+123456{random_suffix}",
+                "email": f"admin{random_suffix}@smartgate.com",
                 "face_image_base64": create_test_image_base64()
             }
             
@@ -130,18 +133,21 @@ class SmartGateSecurityTester:
                     log_test("Admin Setup", "FAIL", f"Response: {data}")
                     return False
             elif response.status_code == 400 and "Admin already exists" in response.text:
-                # Admin already exists, try to get token by creating a new admin with different phone
-                admin_data["phone"] = "+1234567891"
-                response = requests.post(f"{BASE_URL}/setup/admin", json=admin_data, timeout=TIMEOUT)
-                if response.status_code == 200:
-                    data = response.json()
-                    test_data["admin_token"] = data.get("access_token")
-                    test_data["admin_user_id"] = data.get("admin_id")
-                    log_test("Admin Setup", "PASS", "Admin already exists, created alternate admin")
-                    return True
-                else:
-                    log_test("Admin Setup", "FAIL", "Admin exists but cannot create alternate")
-                    return False
+                # Try with different phone numbers
+                for i in range(3):
+                    random_suffix = random.randint(1000, 9999)
+                    admin_data["phone"] = f"+123456{random_suffix}"
+                    admin_data["email"] = f"admin{random_suffix}@smartgate.com"
+                    response = requests.post(f"{BASE_URL}/setup/admin", json=admin_data, timeout=TIMEOUT)
+                    if response.status_code == 200:
+                        data = response.json()
+                        test_data["admin_token"] = data.get("access_token")
+                        test_data["admin_user_id"] = data.get("admin_id")
+                        log_test("Admin Setup", "PASS", f"Created admin with phone: {admin_data['phone']}")
+                        return True
+                
+                log_test("Admin Setup", "FAIL", "Could not create admin after multiple attempts")
+                return False
             else:
                 log_test("Admin Setup", "FAIL", f"Status: {response.status_code}, Response: {response.text}")
                 return False
