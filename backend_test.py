@@ -108,43 +108,29 @@ class SmartGateSecurityTester:
             return False
 
     def test_admin_setup(self):
-        """Test admin user creation (Priority 1)"""
+        """Test admin setup - FIXED to return token for existing admin (Priority 1)"""
         try:
-            import random
-            # Use a random phone number to avoid conflicts
-            random_suffix = random.randint(1000, 9999)
-            admin_data = {
-                "name": "SmartGate Admin",
-                "phone": f"+123456{random_suffix}",
-                "email": f"admin{random_suffix}@smartgate.com",
-                "face_image_base64": create_test_image_base64()
-            }
+            # Test the FIXED admin setup endpoint - should return token for existing admin
+            admin_data = {}  # Empty data as per review request
             
             response = requests.post(f"{BASE_URL}/setup/admin", json=admin_data, timeout=TIMEOUT)
             
             if response.status_code == 200:
                 data = response.json()
-                if data.get("success"):
+                if data.get("success") and data.get("access_token"):
                     test_data["admin_token"] = data.get("access_token")
                     test_data["admin_user_id"] = data.get("admin_id")
-                    log_test("Admin Setup", "PASS", f"Admin created with ID: {data.get('admin_id')}")
+                    log_test("Admin Setup/Login (FIXED)", "PASS", 
+                           f"✅ ADMIN FIX VERIFIED: Token obtained for existing admin - ID: {data.get('admin_id')}")
                     return True
                 else:
-                    log_test("Admin Setup", "FAIL", f"Response: {data}")
+                    log_test("Admin Setup/Login (FIXED)", "FAIL", f"No access token in response: {data}")
                     return False
-            elif response.status_code == 400 and "Admin already exists" in response.text:
-                # Admin already exists - this is actually OK for testing
-                # We'll create a mock admin token for testing purposes
-                log_test("Admin Setup", "PASS", "Admin already exists - using mock admin for testing")
-                # Create a mock admin token (this won't work for real admin operations, but shows the endpoint works)
-                test_data["admin_token"] = "mock_admin_token_for_testing"
-                test_data["admin_user_id"] = "mock_admin_id"
-                return True
             else:
-                log_test("Admin Setup", "FAIL", f"Status: {response.status_code}, Response: {response.text}")
+                log_test("Admin Setup/Login (FIXED)", "FAIL", f"Status: {response.status_code}, Response: {response.text}")
                 return False
         except Exception as e:
-            log_test("Admin Setup", "FAIL", f"Error: {str(e)}")
+            log_test("Admin Setup/Login (FIXED)", "FAIL", f"Error: {str(e)}")
             return False
 
     def test_user_enrollment(self):
