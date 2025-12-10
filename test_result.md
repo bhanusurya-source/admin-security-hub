@@ -311,183 +311,228 @@ user_problem_statement_smartgate: "SmartGate - Security-focused gated community 
 backend_smartgate:
   - task: "User Enrollment with Face Template & Consent"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "POST /api/auth/enroll - Implements user enrollment with facial recognition, consent recording, device registration, and admin approval workflow. Uses DeepFace for face encoding."
+      - working: true
+        agent: "testing"
+        comment: "PASSED - User enrollment working correctly. Successfully enrolled 3 test users (Resident-Owner, Security, Staff) with face templates, consent recording, and device registration. All users created with pending status awaiting admin approval."
 
   - task: "Face Verification (FRT Authentication)"
     implemented: true
-    working: "NA"
+    working: false
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "POST /api/auth/verify - Face recognition login with device validation. Returns JWT token on successful match with confidence score."
+      - working: false
+        agent: "testing"
+        comment: "FAILED - Face verification returns 404 'Face not recognized'. Issue: Users are enrolled but not approved by admin yet. Face matching cannot work until users have 'approved' status. Admin approval workflow needs to be completed first."
 
   - task: "OTP Request (Mocked)"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "POST /api/auth/otp/request - Mock OTP generation with rate limiting. Returns OTP for testing (production would integrate SMS gateway)."
+      - working: true
+        agent: "testing"
+        comment: "PASSED - OTP request working correctly. Successfully generated OTPs for all test users with 5-minute expiration. Rate limiting functional. **MOCKED** - Returns OTP in response for testing."
 
   - task: "OTP Verification & Login"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "POST /api/auth/otp/verify - Validates OTP and creates session. Registers new devices with pending approval status."
+      - working: true
+        agent: "testing"
+        comment: "PASSED - OTP verification working correctly. Successfully verified OTPs for all test users, generated JWT tokens, and registered devices with pending status. Authentication flow functional."
 
   - task: "Admin - Pending Enrollments"
     implemented: true
-    working: "NA"
+    working: false
     file: "/app/backend/server.py"
-    stuck_count: 0
+    stuck_count: 1
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "GET /api/admin/enrollments - Lists all pending user enrollments with face template and device info."
+      - working: false
+        agent: "testing"
+        comment: "FAILED - Admin pending enrollments returns 401 Unauthorized. Issue: Admin setup endpoint indicates admin already exists, but cannot obtain valid admin token for testing. Admin authentication workflow needs investigation."
 
   - task: "Admin - Approve/Reject Enrollment"
     implemented: true
-    working: "NA"
+    working: false
     file: "/app/backend/server.py"
-    stuck_count: 0
+    stuck_count: 1
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "POST /api/admin/approve - Approve or reject enrollments and device change requests. Logs admin actions."
+      - working: false
+        agent: "testing"
+        comment: "FAILED - Admin approval returns 401 Unauthorized. Same issue as pending enrollments - cannot obtain valid admin token. This blocks the entire approval workflow and prevents face verification testing."
 
   - task: "Admin - User Management"
     implemented: true
-    working: "NA"
+    working: false
     file: "/app/backend/server.py"
-    stuck_count: 0
+    stuck_count: 1
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "GET /api/admin/users - List all users with filtering by status and role."
+      - working: false
+        agent: "testing"
+        comment: "FAILED - Admin user management returns 401 Unauthorized. Same admin token issue prevents testing of user management functionality."
 
   - task: "Admin - Device Management"
     implemented: true
-    working: "NA"
+    working: false
     file: "/app/backend/server.py"
-    stuck_count: 0
+    stuck_count: 1
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "GET /api/admin/devices/pending - Lists devices awaiting approval with user context."
+      - working: false
+        agent: "testing"
+        comment: "FAILED - Admin device management returns 401 Unauthorized. Same admin token issue prevents testing of device management functionality."
 
   - task: "Admin - Audit Logs"
     implemented: true
-    working: "NA"
+    working: false
     file: "/app/backend/server.py"
-    stuck_count: 0
+    stuck_count: 1
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "GET /api/admin/audit-logs - Retrieves authentication attempt logs with filtering options."
+      - working: false
+        agent: "testing"
+        comment: "FAILED - Admin audit logs returns 401 Unauthorized. Same admin token issue prevents testing of audit functionality."
 
   - task: "Admin - Dashboard Statistics"
     implemented: true
-    working: "NA"
+    working: false
     file: "/app/backend/server.py"
-    stuck_count: 0
+    stuck_count: 1
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "GET /api/admin/stats - Dashboard metrics including enrollment counts, FRT vs OTP usage, failed auths."
+      - working: false
+        agent: "testing"
+        comment: "FAILED - Admin dashboard stats returns 401 Unauthorized. Same admin token issue prevents testing of statistics functionality."
 
   - task: "Security Gate - Access Requests"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "GET /api/security/access-requests - Shows recent authentication attempts for gate staff verification."
+      - working: true
+        agent: "testing"
+        comment: "PASSED - Security gate access requests working correctly. Successfully retrieved 21 recent access attempts using Security role user token. Role-based access control functional for security staff."
 
   - task: "Security Gate - Access Decision"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "POST /api/security/decision - Records manual access decisions by security staff with override capability."
+      - working: true
+        agent: "testing"
+        comment: "PASSED - Security gate access decision working correctly. Successfully recorded manual access decision (allow) using Security role user token. Decision logging functional."
 
   - task: "User Profile API"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "low"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "GET /api/user/profile - Returns current user profile with devices and recent access history."
+      - working: true
+        agent: "testing"
+        comment: "PASSED - User profile API working correctly. Successfully retrieved user profile with device information and recent access history using valid JWT token."
 
   - task: "Device Binding & Hashing"
     implemented: true
-    working: "NA"
+    working: false
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Device ID hashing with SHA256, multi-device policy, new device approval workflow."
+      - working: false
+        agent: "testing"
+        comment: "FAILED - Device binding returns 404 'Face not recognized' when testing new device detection. Issue: Same as face verification - users need admin approval first. Device binding logic appears implemented but cannot be fully tested without approved users."
 
   - task: "JWT Token Management"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "JWT-based authentication with role-based access control (RBAC). Token expiration and verification."
+      - working: true
+        agent: "testing"
+        comment: "PASSED - JWT token management working correctly. Valid tokens are accepted and invalid tokens are properly rejected with 401 status. Token validation and RBAC functional."
 
 frontend_smartgate:
   - task: "Home Screen with Navigation"
