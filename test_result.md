@@ -369,6 +369,18 @@ backend_smartgate:
         agent: "testing"
         comment: "PASSED - OTP verification working correctly. Successfully verified OTPs for all test users, generated JWT tokens, and registered devices with pending status. Authentication flow functional."
 
+  - task: "Admin Login Endpoint"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "POST /api/auth/admin/login - New admin login endpoint supporting face and OTP authentication. Also fixed /api/setup/admin to return token for existing admins."
+
   - task: "Admin - Pending Enrollments"
     implemented: true
     working: false
