@@ -301,5 +301,222 @@ test_plan:
 agent_communication:
   - agent: "main"
     message: "Implemented complete facial recognition attendance system with DeepFace. Backend has 8 API endpoints covering registration, face recognition, clock in/out, and reporting. Frontend has 5 screens with camera integration. Ready for backend testing."
+  - agent: "main"
+    message: "NEW PROJECT: SmartGate Security MVP - Backend implementation complete with 20+ API endpoints for enrollment, FRT/OTP authentication, device binding, admin approvals, security gate workflow, and audit logs. Frontend home screen updated. Ready for backend testing."
+
+# ==================== SMARTGATE PROJECT ====================
+
+user_problem_statement_smartgate: "SmartGate - Security-focused gated community access system with facial recognition (FRT) primary auth, OTP fallback, device binding (IMEI/device ID), admin-controlled user categorization, and security gate workflow. Target scale: 5000 users."
+
+backend_smartgate:
+  - task: "User Enrollment with Face Template & Consent"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "POST /api/auth/enroll - Implements user enrollment with facial recognition, consent recording, device registration, and admin approval workflow. Uses DeepFace for face encoding."
+
+  - task: "Face Verification (FRT Authentication)"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "POST /api/auth/verify - Face recognition login with device validation. Returns JWT token on successful match with confidence score."
+
+  - task: "OTP Request (Mocked)"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "POST /api/auth/otp/request - Mock OTP generation with rate limiting. Returns OTP for testing (production would integrate SMS gateway)."
+
+  - task: "OTP Verification & Login"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "POST /api/auth/otp/verify - Validates OTP and creates session. Registers new devices with pending approval status."
+
+  - task: "Admin - Pending Enrollments"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "GET /api/admin/enrollments - Lists all pending user enrollments with face template and device info."
+
+  - task: "Admin - Approve/Reject Enrollment"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "POST /api/admin/approve - Approve or reject enrollments and device change requests. Logs admin actions."
+
+  - task: "Admin - User Management"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "GET /api/admin/users - List all users with filtering by status and role."
+
+  - task: "Admin - Device Management"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "GET /api/admin/devices/pending - Lists devices awaiting approval with user context."
+
+  - task: "Admin - Audit Logs"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "GET /api/admin/audit-logs - Retrieves authentication attempt logs with filtering options."
+
+  - task: "Admin - Dashboard Statistics"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "GET /api/admin/stats - Dashboard metrics including enrollment counts, FRT vs OTP usage, failed auths."
+
+  - task: "Security Gate - Access Requests"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "GET /api/security/access-requests - Shows recent authentication attempts for gate staff verification."
+
+  - task: "Security Gate - Access Decision"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "POST /api/security/decision - Records manual access decisions by security staff with override capability."
+
+  - task: "User Profile API"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "low"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "GET /api/user/profile - Returns current user profile with devices and recent access history."
+
+  - task: "Device Binding & Hashing"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Device ID hashing with SHA256, multi-device policy, new device approval workflow."
+
+  - task: "JWT Token Management"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "JWT-based authentication with role-based access control (RBAC). Token expiration and verification."
+
+frontend_smartgate:
+  - task: "Home Screen with Navigation"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/index.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Updated home screen with SmartGate branding and navigation to Enroll, Login, and Security Gate sections."
+
+metadata_smartgate:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 1
+  run_ui: false
+
+test_plan_smartgate:
+  current_focus:
+    - "User Enrollment with Face Template & Consent"
+    - "Face Verification (FRT Authentication)"
+    - "OTP Request and Verification"
+    - "Admin Approval Workflow"
+    - "Device Binding"
+  stuck_tasks: []
+  test_all: true
+  test_priority: "high_first"
   - agent: "testing"
     message: "BACKEND TESTING COMPLETE - All 8 backend APIs tested successfully. Face recognition system working correctly with DeepFace integration. Key findings: (1) User registration with face encoding - WORKING, (2) Face recognition API - WORKING, (3) Clock in/out with face recognition - WORKING, (4) Role-based access control - WORKING (visitors blocked from attendance), (5) Attendance history and admin APIs - WORKING, (6) User management APIs - WORKING. All core functionality operational. Ready for production use."
