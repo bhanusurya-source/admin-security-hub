@@ -200,6 +200,7 @@ class SmartGateSecurityTester:
         except Exception as e:
             log_test("User Enrollment", "FAIL", f"Error: {str(e)}")
             return False
+
     def test_admin_pending_enrollments(self):
         """Test admin view of pending enrollments"""
         try:
@@ -379,462 +380,364 @@ class SmartGateSecurityTester:
         except Exception as e:
             log_test("OTP Verification", "FAIL", f"Error: {str(e)}")
             return False
-    
-    def test_user_registration(self):
-        """Test user registration with face encoding"""
-        print("\n=== Testing User Registration ===")
-        
-        if not self.test_face_image:
-            print("✗ No test image available")
-            return False
-            
+
+    def test_device_binding(self):
+        """Test device binding and new device detection (Priority 5)"""
         try:
-            # Test data for a Teaching Staff member
-            user_data = {
-                "name": "Dr. Sarah Johnson",
-                "employee_id": self.test_employee_id,
-                "role": "Teaching Staff",
-                "department": "Computer Science",
-                "contact": "+1-555-0123",
-                "email": "sarah.johnson@university.edu",
-                "photo_base64": self.test_face_image
+            # Test with a new device for an existing user
+            if not test_data["test_users"]:
+                log_test("Device Binding", "FAIL", "No test users available")
+                return False
+                
+            user = test_data["test_users"][0]  # Use first user
+            new_device_id = "new_device_android_001"
+            
+            # Try face verification with new device
+            login_data = {
+                "face_image_base64": create_test_image_base64(),
+                "device_hash": new_device_id,
+                "device_platform": "Android"
             }
             
-            response = requests.post(
-                f"{BACKEND_URL}/register",
-                json=user_data,
-                timeout=30
-            )
+            response = requests.post(f"{BASE_URL}/auth/verify", json=login_data, timeout=TIMEOUT)
             
             if response.status_code == 200:
-                result = response.json()
-                if result.get("success") and result.get("user_id"):
-                    self.test_user_id = result["user_id"]
-                    print(f"✓ User Registration: PASSED - User ID: {self.test_user_id}")
+                data = response.json()
+                if data.get("requires_approval"):
+                    log_test("Device Binding - New Device Detection", "PASS", 
+                           "New device detected, requires approval")
                     return True
                 else:
-                    print(f"✗ User Registration: FAILED - Invalid response: {result}")
+                    log_test("Device Binding - New Device Detection", "FAIL", 
+                           "New device not properly detected")
                     return False
             else:
-                print(f"✗ User Registration: FAILED - Status {response.status_code}: {response.text}")
+                log_test("Device Binding", "FAIL", f"Status: {response.status_code}")
                 return False
                 
         except Exception as e:
-            print(f"✗ User Registration: FAILED - {e}")
+            log_test("Device Binding", "FAIL", f"Error: {str(e)}")
             return False
-    
-    def test_duplicate_registration(self):
-        """Test duplicate employee ID registration"""
-        print("\n=== Testing Duplicate Registration ===")
-        
+
+    def test_admin_user_management(self):
+        """Test admin user management endpoints"""
         try:
-            user_data = {
-                "name": "John Duplicate",
-                "employee_id": self.test_employee_id,  # Same employee ID
-                "role": "Student",
-                "department": "Mathematics",
-                "contact": "+1-555-9999",
-                "email": "john.duplicate@university.edu",
-                "photo_base64": self.test_face_image
+            if not test_data["admin_token"]:
+                log_test("Admin User Management", "FAIL", "No admin token available")
+                return False
+                
+            headers = {"Authorization": f"Bearer {test_data['admin_token']}"}
+            
+            # Test get all users
+            response = requests.get(f"{BASE_URL}/admin/users", headers=headers, timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success"):
+                    users = data.get("users", [])
+                    log_test("Admin User Management", "PASS", f"Retrieved {len(users)} users")
+                    return True
+                else:
+                    log_test("Admin User Management", "FAIL", f"Response: {data}")
+                    return False
+            else:
+                log_test("Admin User Management", "FAIL", f"Status: {response.status_code}")
+                return False
+                
+        except Exception as e:
+            log_test("Admin User Management", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_admin_device_management(self):
+        """Test admin device management"""
+        try:
+            if not test_data["admin_token"]:
+                log_test("Admin Device Management", "FAIL", "No admin token available")
+                return False
+                
+            headers = {"Authorization": f"Bearer {test_data['admin_token']}"}
+            
+            response = requests.get(f"{BASE_URL}/admin/devices/pending", headers=headers, timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success"):
+                    devices = data.get("devices", [])
+                    log_test("Admin Device Management", "PASS", f"Found {len(devices)} pending devices")
+                    return True
+                else:
+                    log_test("Admin Device Management", "FAIL", f"Response: {data}")
+                    return False
+            else:
+                log_test("Admin Device Management", "FAIL", f"Status: {response.status_code}")
+                return False
+                
+        except Exception as e:
+            log_test("Admin Device Management", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_security_gate_access_requests(self):
+        """Test security gate access request viewing (Priority 6)"""
+        try:
+            # Use security user token if available
+            security_user = next((u for u in test_data["test_users"] if u["role"] == "Security"), None)
+            if not security_user or security_user["user_id"] not in test_data["auth_tokens"]:
+                log_test("Security Gate Access Requests", "FAIL", "No security user token available")
+                return False
+                
+            headers = {"Authorization": f"Bearer {test_data['auth_tokens'][security_user['user_id']]}"}
+            
+            response = requests.get(f"{BASE_URL}/security/access-requests", headers=headers, timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success"):
+                    requests_list = data.get("requests", [])
+                    log_test("Security Gate Access Requests", "PASS", f"Retrieved {len(requests_list)} access requests")
+                    return True
+                else:
+                    log_test("Security Gate Access Requests", "FAIL", f"Response: {data}")
+                    return False
+            else:
+                log_test("Security Gate Access Requests", "FAIL", f"Status: {response.status_code}")
+                return False
+                
+        except Exception as e:
+            log_test("Security Gate Access Requests", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_security_gate_access_decision(self):
+        """Test security gate access decision making (Priority 6)"""
+        try:
+            # Use security user token
+            security_user = next((u for u in test_data["test_users"] if u["role"] == "Security"), None)
+            if not security_user or security_user["user_id"] not in test_data["auth_tokens"]:
+                log_test("Security Gate Access Decision", "FAIL", "No security user token available")
+                return False
+                
+            headers = {"Authorization": f"Bearer {test_data['auth_tokens'][security_user['user_id']]}"}
+            
+            # Make a decision for a test user
+            test_user = test_data["test_users"][0]
+            decision_data = {
+                "user_id": test_user["user_id"],
+                "decision": "allow",
+                "reason": "Manual verification completed",
+                "manual_override": False
             }
             
-            response = requests.post(
-                f"{BACKEND_URL}/register",
-                json=user_data,
-                timeout=30
-            )
+            response = requests.post(f"{BASE_URL}/security/decision", json=decision_data, headers=headers, timeout=TIMEOUT)
             
-            if response.status_code == 400:
-                print("✓ Duplicate Registration Prevention: PASSED")
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success"):
+                    log_test("Security Gate Access Decision", "PASS", f"Decision recorded: {data.get('decision')}")
+                    return True
+                else:
+                    log_test("Security Gate Access Decision", "FAIL", f"Response: {data}")
+                    return False
+            else:
+                log_test("Security Gate Access Decision", "FAIL", f"Status: {response.status_code}")
+                return False
+                
+        except Exception as e:
+            log_test("Security Gate Access Decision", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_admin_audit_logs(self):
+        """Test admin audit logs (Priority 7)"""
+        try:
+            if not test_data["admin_token"]:
+                log_test("Admin Audit Logs", "FAIL", "No admin token available")
+                return False
+                
+            headers = {"Authorization": f"Bearer {test_data['admin_token']}"}
+            
+            response = requests.get(f"{BASE_URL}/admin/audit-logs", headers=headers, timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success"):
+                    logs = data.get("logs", [])
+                    log_test("Admin Audit Logs", "PASS", f"Retrieved {len(logs)} audit log entries")
+                    return True
+                else:
+                    log_test("Admin Audit Logs", "FAIL", f"Response: {data}")
+                    return False
+            else:
+                log_test("Admin Audit Logs", "FAIL", f"Status: {response.status_code}")
+                return False
+                
+        except Exception as e:
+            log_test("Admin Audit Logs", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_admin_dashboard_stats(self):
+        """Test admin dashboard statistics (Priority 7)"""
+        try:
+            if not test_data["admin_token"]:
+                log_test("Admin Dashboard Stats", "FAIL", "No admin token available")
+                return False
+                
+            headers = {"Authorization": f"Bearer {test_data['admin_token']}"}
+            
+            response = requests.get(f"{BASE_URL}/admin/stats", headers=headers, timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success"):
+                    stats = data.get("stats", {})
+                    log_test("Admin Dashboard Stats", "PASS", 
+                           f"Stats: {stats.get('total_users')} users, {stats.get('frt_adoption_rate')}% FRT adoption")
+                    return True
+                else:
+                    log_test("Admin Dashboard Stats", "FAIL", f"Response: {data}")
+                    return False
+            else:
+                log_test("Admin Dashboard Stats", "FAIL", f"Status: {response.status_code}")
+                return False
+                
+        except Exception as e:
+            log_test("Admin Dashboard Stats", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_user_profile(self):
+        """Test user profile endpoint"""
+        try:
+            if not test_data["test_users"] or not test_data["auth_tokens"]:
+                log_test("User Profile", "FAIL", "No authenticated users available")
+                return False
+                
+            user = test_data["test_users"][0]
+            if user["user_id"] not in test_data["auth_tokens"]:
+                log_test("User Profile", "FAIL", "No token for test user")
+                return False
+                
+            headers = {"Authorization": f"Bearer {test_data['auth_tokens'][user['user_id']]}"}
+            
+            response = requests.get(f"{BASE_URL}/user/profile", headers=headers, timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success"):
+                    profile = data.get("profile", {})
+                    devices = data.get("devices", [])
+                    log_test("User Profile", "PASS", 
+                           f"Profile: {profile.get('name')}, {len(devices)} devices")
+                    return True
+                else:
+                    log_test("User Profile", "FAIL", f"Response: {data}")
+                    return False
+            else:
+                log_test("User Profile", "FAIL", f"Status: {response.status_code}")
+                return False
+                
+        except Exception as e:
+            log_test("User Profile", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_jwt_token_management(self):
+        """Test JWT token validation and management"""
+        try:
+            if not test_data["auth_tokens"]:
+                log_test("JWT Token Management", "FAIL", "No tokens available for testing")
+                return False
+                
+            # Test with valid token
+            user = test_data["test_users"][0]
+            if user["user_id"] not in test_data["auth_tokens"]:
+                log_test("JWT Token Management", "FAIL", "No token for test user")
+                return False
+                
+            headers = {"Authorization": f"Bearer {test_data['auth_tokens'][user['user_id']]}"}
+            response = requests.get(f"{BASE_URL}/user/profile", headers=headers, timeout=TIMEOUT)
+            
+            valid_token_works = response.status_code == 200
+            
+            # Test with invalid token
+            invalid_headers = {"Authorization": "Bearer invalid_token_12345"}
+            response = requests.get(f"{BASE_URL}/user/profile", headers=invalid_headers, timeout=TIMEOUT)
+            
+            invalid_token_rejected = response.status_code == 401
+            
+            if valid_token_works and invalid_token_rejected:
+                log_test("JWT Token Management", "PASS", "Valid tokens accepted, invalid tokens rejected")
                 return True
             else:
-                print(f"✗ Duplicate Registration Prevention: FAILED - Expected 400, got {response.status_code}")
+                log_test("JWT Token Management", "FAIL", 
+                       f"Valid token: {valid_token_works}, Invalid rejected: {invalid_token_rejected}")
                 return False
                 
         except Exception as e:
-            print(f"✗ Duplicate Registration Prevention: FAILED - {e}")
+            log_test("JWT Token Management", "FAIL", f"Error: {str(e)}")
             return False
-    
-    def test_face_recognition(self):
-        """Test face recognition API"""
-        print("\n=== Testing Face Recognition ===")
-        
-        if not self.test_face_image:
-            print("✗ No test image available")
-            return False
-            
-        try:
-            recognition_data = {
-                "photo_base64": self.test_face_image
-            }
-            
-            response = requests.post(
-                f"{BACKEND_URL}/recognize",
-                json=recognition_data,
-                timeout=30
-            )
-            
-            if response.status_code == 200:
-                result = response.json()
-                if result.get("matched") and result.get("user_id") == self.test_user_id:
-                    print(f"✓ Face Recognition: PASSED - Matched user: {result.get('user_name')}")
-                    return True
-                elif not result.get("matched"):
-                    print("✗ Face Recognition: FAILED - Face not matched (but should have matched)")
-                    return False
-                else:
-                    print(f"✗ Face Recognition: FAILED - Unexpected result: {result}")
-                    return False
-            else:
-                print(f"✗ Face Recognition: FAILED - Status {response.status_code}: {response.text}")
-                return False
-                
-        except Exception as e:
-            print(f"✗ Face Recognition: FAILED - {e}")
-            return False
-    
-    def test_clock_in(self):
-        """Test clock in functionality"""
-        print("\n=== Testing Clock In ===")
-        
-        if not self.test_face_image:
-            print("✗ No test image available")
-            return False
-            
-        try:
-            clock_in_data = {
-                "photo_base64": self.test_face_image
-            }
-            
-            response = requests.post(
-                f"{BACKEND_URL}/attendance/clock-in",
-                json=clock_in_data,
-                timeout=30
-            )
-            
-            if response.status_code == 200:
-                result = response.json()
-                if result.get("success") and "clocked in successfully" in result.get("message", ""):
-                    print(f"✓ Clock In: PASSED - {result.get('message')}")
-                    return True
-                else:
-                    print(f"✓ Clock In: PASSED - {result.get('message')}")
-                    return True
-            else:
-                print(f"✗ Clock In: FAILED - Status {response.status_code}: {response.text}")
-                return False
-                
-        except Exception as e:
-            print(f"✗ Clock In: FAILED - {e}")
-            return False
-    
-    def test_duplicate_clock_in(self):
-        """Test duplicate clock in prevention"""
-        print("\n=== Testing Duplicate Clock In Prevention ===")
-        
-        try:
-            clock_in_data = {
-                "photo_base64": self.test_face_image
-            }
-            
-            response = requests.post(
-                f"{BACKEND_URL}/attendance/clock-in",
-                json=clock_in_data,
-                timeout=30
-            )
-            
-            if response.status_code == 400:
-                print("✓ Duplicate Clock In Prevention: PASSED")
-                return True
-            else:
-                print(f"✗ Duplicate Clock In Prevention: FAILED - Expected 400, got {response.status_code}")
-                return False
-                
-        except Exception as e:
-            print(f"✗ Duplicate Clock In Prevention: FAILED - {e}")
-            return False
-    
-    def test_clock_out(self):
-        """Test clock out functionality"""
-        print("\n=== Testing Clock Out ===")
-        
-        if not self.test_face_image:
-            print("✗ No test image available")
-            return False
-            
-        try:
-            clock_out_data = {
-                "photo_base64": self.test_face_image
-            }
-            
-            response = requests.post(
-                f"{BACKEND_URL}/attendance/clock-out",
-                json=clock_out_data,
-                timeout=30
-            )
-            
-            if response.status_code == 200:
-                result = response.json()
-                if result.get("success") and "clocked out successfully" in result.get("message", ""):
-                    print(f"✓ Clock Out: PASSED - {result.get('message')}")
-                    return True
-                else:
-                    print(f"✓ Clock Out: PASSED - {result.get('message')}")
-                    return True
-            else:
-                print(f"✗ Clock Out: FAILED - Status {response.status_code}: {response.text}")
-                return False
-                
-        except Exception as e:
-            print(f"✗ Clock Out: FAILED - {e}")
-            return False
-    
-    def test_user_attendance_history(self):
-        """Test user attendance history retrieval"""
-        print("\n=== Testing User Attendance History ===")
-        
-        if not self.test_user_id:
-            print("✗ No test user ID available")
-            return False
-            
-        try:
-            response = requests.get(
-                f"{BACKEND_URL}/attendance/history/{self.test_user_id}",
-                timeout=10
-            )
-            
-            if response.status_code == 200:
-                result = response.json()
-                if result.get("success") and "records" in result:
-                    records = result["records"]
-                    print(f"✓ User Attendance History: PASSED - Found {len(records)} records")
-                    return True
-                else:
-                    print(f"✗ User Attendance History: FAILED - Invalid response: {result}")
-                    return False
-            else:
-                print(f"✗ User Attendance History: FAILED - Status {response.status_code}: {response.text}")
-                return False
-                
-        except Exception as e:
-            print(f"✗ User Attendance History: FAILED - {e}")
-            return False
-    
-    def test_admin_all_attendance(self):
-        """Test admin view of all attendance records"""
-        print("\n=== Testing Admin All Attendance ===")
-        
-        try:
-            response = requests.get(
-                f"{BACKEND_URL}/attendance/all",
-                timeout=10
-            )
-            
-            if response.status_code == 200:
-                result = response.json()
-                if result.get("success") and "records" in result:
-                    records = result["records"]
-                    print(f"✓ Admin All Attendance: PASSED - Found {len(records)} records")
-                    return True
-                else:
-                    print(f"✗ Admin All Attendance: FAILED - Invalid response: {result}")
-                    return False
-            else:
-                print(f"✗ Admin All Attendance: FAILED - Status {response.status_code}: {response.text}")
-                return False
-                
-        except Exception as e:
-            print(f"✗ Admin All Attendance: FAILED - {e}")
-            return False
-    
-    def test_get_user_profile(self):
-        """Test get user profile by ID"""
-        print("\n=== Testing Get User Profile ===")
-        
-        if not self.test_user_id:
-            print("✗ No test user ID available")
-            return False
-            
-        try:
-            response = requests.get(
-                f"{BACKEND_URL}/users/{self.test_user_id}",
-                timeout=10
-            )
-            
-            if response.status_code == 200:
-                result = response.json()
-                if result.get("success") and result.get("user"):
-                    user = result["user"]
-                    print(f"✓ Get User Profile: PASSED - User: {user.get('name')}")
-                    return True
-                else:
-                    print(f"✗ Get User Profile: FAILED - Invalid response: {result}")
-                    return False
-            else:
-                print(f"✗ Get User Profile: FAILED - Status {response.status_code}: {response.text}")
-                return False
-                
-        except Exception as e:
-            print(f"✗ Get User Profile: FAILED - {e}")
-            return False
-    
-    def test_get_all_users(self):
-        """Test get all users"""
-        print("\n=== Testing Get All Users ===")
-        
-        try:
-            response = requests.get(
-                f"{BACKEND_URL}/users",
-                timeout=10
-            )
-            
-            if response.status_code == 200:
-                result = response.json()
-                if result.get("success") and "users" in result:
-                    users = result["users"]
-                    print(f"✓ Get All Users: PASSED - Found {len(users)} users")
-                    return True
-                else:
-                    print(f"✗ Get All Users: FAILED - Invalid response: {result}")
-                    return False
-            else:
-                print(f"✗ Get All Users: FAILED - Status {response.status_code}: {response.text}")
-                return False
-                
-        except Exception as e:
-            print(f"✗ Get All Users: FAILED - {e}")
-            return False
-    
-    def test_visitor_role_restriction(self):
-        """Test that visitors cannot mark attendance"""
-        print("\n=== Testing Visitor Role Restriction ===")
-        
-        try:
-            # Create a different test image for visitor to avoid face matching with existing user
-            visitor_img = Image.new('RGB', (300, 400), color=(220, 200, 180))  # Different skin tone
-            draw = ImageDraw.Draw(visitor_img)
-            
-            # Different face features
-            draw.ellipse([75, 50, 225, 300], fill=(200, 180, 140), outline=(180, 160, 120), width=2)
-            draw.ellipse([60, 30, 240, 150], fill=(139, 69, 19), outline=(100, 50, 10), width=2)  # Different hair color
-            
-            # Different eyes
-            draw.ellipse([100, 130, 130, 150], fill='white', outline='black', width=1)
-            draw.ellipse([110, 135, 120, 145], fill='blue')  # Blue eyes instead of brown
-            draw.ellipse([113, 137, 117, 142], fill='black')
-            
-            draw.ellipse([170, 130, 200, 150], fill='white', outline='black', width=1)
-            draw.ellipse([180, 135, 190, 145], fill='blue')
-            draw.ellipse([183, 137, 187, 142], fill='black')
-            
-            # Convert to base64
-            buffer = io.BytesIO()
-            visitor_img.save(buffer, format='JPEG', quality=95)
-            visitor_img_str = base64.b64encode(buffer.getvalue()).decode()
-            
-            # Register a visitor
-            visitor_data = {
-                "name": "John Visitor",
-                "employee_id": f"VIS{int(time.time())}",
-                "role": "Visitor",
-                "department": "External",
-                "contact": "+1-555-8888",
-                "email": "john.visitor@external.com",
-                "photo_base64": visitor_img_str
-            }
-            
-            # Register visitor
-            reg_response = requests.post(
-                f"{BACKEND_URL}/register",
-                json=visitor_data,
-                timeout=30
-            )
-            
-            if reg_response.status_code != 200:
-                print(f"✗ Visitor Role Restriction: FAILED - Could not register visitor: {reg_response.text}")
-                return False
-            
-            # Try to clock in as visitor using visitor's image
-            clock_in_data = {
-                "photo_base64": visitor_img_str
-            }
-            
-            response = requests.post(
-                f"{BACKEND_URL}/attendance/clock-in",
-                json=clock_in_data,
-                timeout=30
-            )
-            
-            if response.status_code == 403:
-                print("✓ Visitor Role Restriction: PASSED - Visitors correctly blocked from attendance")
-                return True
-            else:
-                print(f"✗ Visitor Role Restriction: FAILED - Expected 403, got {response.status_code}: {response.text}")
-                return False
-                
-        except Exception as e:
-            print(f"✗ Visitor Role Restriction: FAILED - {e}")
-            return False
-    
+
     def run_all_tests(self):
-        """Run all backend tests"""
-        print("=" * 60)
-        print("FACIAL RECOGNITION ATTENDANCE SYSTEM - BACKEND TESTING")
-        print("=" * 60)
+        """Run all SmartGate backend tests in priority order"""
+        print("=" * 80)
+        print("SMARTGATE SECURITY MVP - BACKEND API TESTING")
+        print("=" * 80)
+        print(f"Testing against: {BASE_URL}")
+        print(f"Started at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        print("=" * 80)
         
-        # Initialize
-        if not self.create_test_face_image():
-            print("Cannot proceed without test image")
-            return
+        test_results = {}
         
-        # Test results tracking
-        tests = [
-            ("API Health Check", self.test_api_health),
-            ("User Registration", self.test_user_registration),
-            ("Duplicate Registration Prevention", self.test_duplicate_registration),
-            ("Face Recognition", self.test_face_recognition),
-            ("Clock In", self.test_clock_in),
-            ("Duplicate Clock In Prevention", self.test_duplicate_clock_in),
-            ("Clock Out", self.test_clock_out),
-            ("User Attendance History", self.test_user_attendance_history),
-            ("Admin All Attendance", self.test_admin_all_attendance),
-            ("Get User Profile", self.test_get_user_profile),
-            ("Get All Users", self.test_get_all_users),
-            ("Visitor Role Restriction", self.test_visitor_role_restriction)
-        ]
+        # Priority 1: Admin Setup
+        test_results["admin_setup"] = self.test_api_health() and self.test_admin_setup()
         
-        passed = 0
-        failed = 0
+        # Priority 2: User Enrollment
+        test_results["user_enrollment"] = self.test_user_enrollment()
+        test_results["admin_pending_enrollments"] = self.test_admin_pending_enrollments()
         
-        for test_name, test_func in tests:
-            try:
-                if test_func():
-                    passed += 1
-                    self.test_results[test_name] = "PASSED"
-                else:
-                    failed += 1
-                    self.test_results[test_name] = "FAILED"
-            except Exception as e:
-                failed += 1
-                self.test_results[test_name] = f"FAILED - {e}"
-                print(f"✗ {test_name}: FAILED - {e}")
+        # Priority 4: Admin Approvals (needed before face verification)
+        test_results["admin_approve_enrollments"] = self.test_admin_approve_enrollments()
+        
+        # Priority 3: Face Verification (after approvals)
+        test_results["face_verification"] = self.test_face_verification()
+        
+        # Priority 4: OTP Flow
+        test_results["otp_request"] = self.test_otp_request()
+        test_results["otp_verification"] = self.test_otp_verification()
+        
+        # Priority 5: Device Binding
+        test_results["device_binding"] = self.test_device_binding()
+        
+        # Admin Management
+        test_results["admin_user_management"] = self.test_admin_user_management()
+        test_results["admin_device_management"] = self.test_admin_device_management()
+        
+        # Priority 6: Security Gate
+        test_results["security_access_requests"] = self.test_security_gate_access_requests()
+        test_results["security_access_decision"] = self.test_security_gate_access_decision()
+        
+        # Priority 7: Audit & Stats
+        test_results["admin_audit_logs"] = self.test_admin_audit_logs()
+        test_results["admin_dashboard_stats"] = self.test_admin_dashboard_stats()
+        
+        # Additional Tests
+        test_results["user_profile"] = self.test_user_profile()
+        test_results["jwt_token_management"] = self.test_jwt_token_management()
         
         # Summary
-        print("\n" + "=" * 60)
+        print("\n" + "=" * 80)
         print("TEST SUMMARY")
-        print("=" * 60)
-        print(f"Total Tests: {len(tests)}")
-        print(f"Passed: {passed}")
-        print(f"Failed: {failed}")
-        print(f"Success Rate: {(passed/len(tests)*100):.1f}%")
+        print("=" * 80)
         
-        print("\nDetailed Results:")
-        for test_name, result in self.test_results.items():
-            status = "✓" if result == "PASSED" else "✗"
-            print(f"{status} {test_name}: {result}")
+        passed = sum(1 for result in test_results.values() if result)
+        total = len(test_results)
         
-        return passed, failed, self.test_results
+        for test_name, result in test_results.items():
+            status = "✅ PASS" if result else "❌ FAIL"
+            print(f"{status} {test_name.replace('_', ' ').title()}")
+        
+        print("=" * 80)
+        print(f"OVERALL RESULT: {passed}/{total} tests passed ({(passed/total)*100:.1f}%)")
+        print(f"Completed at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        print("=" * 80)
+        
+        return test_results
 
 if __name__ == "__main__":
-    tester = FaceRecognitionTester()
-    tester.run_all_tests()
+    tester = SmartGateSecurityTester()
+    results = tester.run_all_tests()
