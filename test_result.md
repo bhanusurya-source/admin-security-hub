@@ -555,13 +555,23 @@ metadata_smartgate:
 
 test_plan_smartgate:
   current_focus:
-    - "User Enrollment with Face Template & Consent"
+    - "Admin - Approve/Reject Enrollment"
     - "Face Verification (FRT Authentication)"
-    - "OTP Request and Verification"
-    - "Admin Approval Workflow"
-    - "Device Binding"
-  stuck_tasks: []
+    - "Device Binding & Hashing"
+  stuck_tasks:
+    - "Admin - Pending Enrollments"
+    - "Admin - Approve/Reject Enrollment"
+    - "Admin - User Management"
+    - "Admin - Device Management"
+    - "Admin - Audit Logs"
+    - "Admin - Dashboard Statistics"
   test_all: true
-  test_priority: "high_first"
+  test_priority: "stuck_first"
+
+agent_communication:
+  - agent: "main"
+    message: "Implemented complete facial recognition attendance system with DeepFace. Backend has 8 API endpoints covering registration, face recognition, clock in/out, and reporting. Frontend has 5 screens with camera integration. Ready for backend testing."
+  - agent: "main"
+    message: "NEW PROJECT: SmartGate Security MVP - Backend implementation complete with 20+ API endpoints for enrollment, FRT/OTP authentication, device binding, admin approvals, security gate workflow, and audit logs. Frontend home screen updated. Ready for backend testing."
   - agent: "testing"
-    message: "BACKEND TESTING COMPLETE - All 8 backend APIs tested successfully. Face recognition system working correctly with DeepFace integration. Key findings: (1) User registration with face encoding - WORKING, (2) Face recognition API - WORKING, (3) Clock in/out with face recognition - WORKING, (4) Role-based access control - WORKING (visitors blocked from attendance), (5) Attendance history and admin APIs - WORKING, (6) User management APIs - WORKING. All core functionality operational. Ready for production use."
+    message: "SMARTGATE BACKEND TESTING COMPLETE - 8/16 tests passed (50%). WORKING: User enrollment, OTP flow, Security gate operations, User profile, JWT tokens. CRITICAL ISSUES: (1) Admin authentication - cannot obtain valid admin token despite admin existing, blocking all admin operations, (2) Face verification fails because users need admin approval first, (3) Device binding blocked by same approval issue. Core authentication flows functional but admin workflow needs investigation."
