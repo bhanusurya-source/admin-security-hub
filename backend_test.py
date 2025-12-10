@@ -200,19 +200,184 @@ class SmartGateSecurityTester:
         except Exception as e:
             log_test("User Enrollment", "FAIL", f"Error: {str(e)}")
             return False
-    
-    def test_api_health(self):
-        """Test if API is accessible"""
+    def test_admin_pending_enrollments(self):
+        """Test admin view of pending enrollments"""
         try:
-            response = requests.get(f"{BACKEND_URL}/", timeout=10)
+            if not test_data["admin_token"]:
+                log_test("Admin Pending Enrollments", "FAIL", "No admin token available")
+                return False
+                
+            headers = {"Authorization": f"Bearer {test_data['admin_token']}"}
+            response = requests.get(f"{BASE_URL}/admin/enrollments", headers=headers, timeout=TIMEOUT)
+            
             if response.status_code == 200:
-                print("✓ API Health Check: PASSED")
-                return True
+                data = response.json()
+                if data.get("success"):
+                    enrollments = data.get("enrollments", [])
+                    log_test("Admin Pending Enrollments", "PASS", f"Found {len(enrollments)} pending enrollments")
+                    return True
+                else:
+                    log_test("Admin Pending Enrollments", "FAIL", f"Response: {data}")
+                    return False
             else:
-                print(f"✗ API Health Check: FAILED - Status {response.status_code}")
+                log_test("Admin Pending Enrollments", "FAIL", f"Status: {response.status_code}")
                 return False
         except Exception as e:
-            print(f"✗ API Health Check: FAILED - {e}")
+            log_test("Admin Pending Enrollments", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_admin_approve_enrollments(self):
+        """Test admin approval of enrollments (Priority 4)"""
+        try:
+            if not test_data["admin_token"]:
+                log_test("Admin Approve Enrollments", "FAIL", "No admin token available")
+                return False
+                
+            headers = {"Authorization": f"Bearer {test_data['admin_token']}"}
+            success_count = 0
+            
+            # Approve all test users
+            for user in test_data["test_users"]:
+                approval_data = {
+                    "target_id": user["user_id"],
+                    "target_type": "enrollment",
+                    "action": "approve",
+                    "notes": f"Approved {user['name']} for testing"
+                }
+                
+                response = requests.post(f"{BASE_URL}/admin/approve", json=approval_data, headers=headers, timeout=TIMEOUT)
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    if data.get("success"):
+                        success_count += 1
+                        log_test(f"Approve Enrollment - {user['name']}", "PASS", "Enrollment approved")
+                    else:
+                        log_test(f"Approve Enrollment - {user['name']}", "FAIL", f"Response: {data}")
+                else:
+                    log_test(f"Approve Enrollment - {user['name']}", "FAIL", f"Status: {response.status_code}")
+            
+            if success_count == len(test_data["test_users"]):
+                log_test("Admin Approve Enrollments Overall", "PASS", f"All {success_count} enrollments approved")
+                return True
+            else:
+                log_test("Admin Approve Enrollments Overall", "FAIL", f"Only {success_count}/{len(test_data['test_users'])} approved")
+                return False
+                
+        except Exception as e:
+            log_test("Admin Approve Enrollments", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_face_verification(self):
+        """Test face recognition authentication (Priority 3)"""
+        try:
+            success_count = 0
+            
+            for user in test_data["test_users"]:
+                login_data = {
+                    "face_image_base64": create_test_image_base64(),
+                    "device_hash": user["device_id"],
+                    "device_platform": "iOS"
+                }
+                
+                response = requests.post(f"{BASE_URL}/auth/verify", json=login_data, timeout=TIMEOUT)
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    if data.get("success"):
+                        test_data["auth_tokens"][user["user_id"]] = data.get("access_token")
+                        success_count += 1
+                        log_test(f"Face Verification - {user['name']}", "PASS", 
+                               f"Confidence: {data.get('confidence', 0):.2f}%")
+                    else:
+                        log_test(f"Face Verification - {user['name']}", "FAIL", f"Response: {data}")
+                else:
+                    log_test(f"Face Verification - {user['name']}", "FAIL", f"Status: {response.status_code}")
+            
+            if success_count > 0:
+                log_test("Face Verification Overall", "PASS", f"{success_count}/{len(test_data['test_users'])} users verified")
+                return True
+            else:
+                log_test("Face Verification Overall", "FAIL", "No users could be verified")
+                return False
+                
+        except Exception as e:
+            log_test("Face Verification", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_otp_request(self):
+        """Test OTP request functionality (Priority 4)"""
+        try:
+            success_count = 0
+            
+            for user in test_data["test_users"]:
+                otp_request = {"phone": user["phone"]}
+                
+                response = requests.post(f"{BASE_URL}/auth/otp/request", json=otp_request, timeout=TIMEOUT)
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    if data.get("success"):
+                        # Store OTP for verification test
+                        test_data["otp_codes"][user["phone"]] = data.get("otp_for_testing")
+                        success_count += 1
+                        log_test(f"OTP Request - {user['name']}", "PASS", 
+                               f"OTP: {data.get('otp_for_testing')} (expires in {data.get('expires_in')}s)")
+                    else:
+                        log_test(f"OTP Request - {user['name']}", "FAIL", f"Response: {data}")
+                else:
+                    log_test(f"OTP Request - {user['name']}", "FAIL", f"Status: {response.status_code}")
+            
+            if success_count == len(test_data["test_users"]):
+                log_test("OTP Request Overall", "PASS", f"All {success_count} OTP requests successful")
+                return True
+            else:
+                log_test("OTP Request Overall", "FAIL", f"Only {success_count}/{len(test_data['test_users'])} successful")
+                return False
+                
+        except Exception as e:
+            log_test("OTP Request", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_otp_verification(self):
+        """Test OTP verification and login (Priority 4)"""
+        try:
+            success_count = 0
+            
+            for user in test_data["test_users"]:
+                if user["phone"] not in test_data["otp_codes"]:
+                    log_test(f"OTP Verify - {user['name']}", "FAIL", "No OTP available")
+                    continue
+                    
+                verify_data = {
+                    "phone": user["phone"],
+                    "otp_code": test_data["otp_codes"][user["phone"]],
+                    "device_hash": user["device_id"]
+                }
+                
+                response = requests.post(f"{BASE_URL}/auth/otp/verify", json=verify_data, timeout=TIMEOUT)
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    if data.get("success"):
+                        test_data["auth_tokens"][user["user_id"]] = data.get("access_token")
+                        success_count += 1
+                        log_test(f"OTP Verify - {user['name']}", "PASS", 
+                               f"Device status: {data.get('device_status')}")
+                    else:
+                        log_test(f"OTP Verify - {user['name']}", "FAIL", f"Response: {data}")
+                else:
+                    log_test(f"OTP Verify - {user['name']}", "FAIL", f"Status: {response.status_code}")
+            
+            if success_count > 0:
+                log_test("OTP Verification Overall", "PASS", f"{success_count} OTP verifications successful")
+                return True
+            else:
+                log_test("OTP Verification Overall", "FAIL", "No OTP verifications successful")
+                return False
+                
+        except Exception as e:
+            log_test("OTP Verification", "FAIL", f"Error: {str(e)}")
             return False
     
     def test_user_registration(self):
