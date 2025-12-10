@@ -150,31 +150,34 @@ class SmartGateSecurityTester:
     def test_user_enrollment(self):
         """Test user enrollment with face template (Priority 2)"""
         try:
-            # Test multiple user roles
+            import random
+            import time
+            # Test multiple user roles with unique identifiers
+            timestamp = int(time.time())
             test_users = [
                 {
                     "name": "John Resident",
-                    "phone": "+1555000001",
-                    "email": "john@example.com",
+                    "phone": f"+1555{timestamp}01",
+                    "email": f"john{timestamp}@example.com",
                     "role": "Resident-Owner",
                     "apartment": "A101",
-                    "device_id": "device_001_john"
+                    "device_id": f"device_{timestamp}_001_john"
                 },
                 {
                     "name": "Jane Security",
-                    "phone": "+1555000002", 
-                    "email": "jane@security.com",
+                    "phone": f"+1555{timestamp}02", 
+                    "email": f"jane{timestamp}@security.com",
                     "role": "Security",
                     "apartment": None,
-                    "device_id": "device_002_jane"
+                    "device_id": f"device_{timestamp}_002_jane"
                 },
                 {
                     "name": "Bob Staff",
-                    "phone": "+1555000003",
-                    "email": "bob@staff.com", 
+                    "phone": f"+1555{timestamp}03",
+                    "email": f"bob{timestamp}@staff.com", 
                     "role": "Staff",
                     "apartment": None,
-                    "device_id": "device_003_bob"
+                    "device_id": f"device_{timestamp}_003_bob"
                 }
             ]
             
