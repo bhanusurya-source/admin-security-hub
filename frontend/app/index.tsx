@@ -1,51 +1,50 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function Index() {
+  const router = useRouter();
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Ionicons name="school" size={80} color="#4A90E2" />
-          <Text style={styles.title}>EduAttend</Text>
-          <Text style={styles.subtitle}>Facial Recognition Attendance System</Text>
+          <Ionicons name="shield-checkmark" size={80} color="#2563EB" />
+          <Text style={styles.title}>SmartGate</Text>
+          <Text style={styles.subtitle}>Security-First Access Control</Text>
         </View>
 
         <View style={styles.menuContainer}>
-          <Link href="/register" asChild>
+          <Link href="/enroll" asChild>
             <TouchableOpacity style={styles.menuButton}>
-              <Ionicons name="person-add" size={32} color="#fff" />
-              <Text style={styles.menuButtonText}>Register New User</Text>
-              <Text style={styles.menuButtonDesc}>Sign up with photo</Text>
+              <Ionicons name="person-add" size={36} color="#fff" />
+              <Text style={styles.menuButtonText}>Enroll Now</Text>
+              <Text style={styles.menuButtonDesc}>Register with facial recognition</Text>
             </TouchableOpacity>
           </Link>
 
-          <Link href="/attendance" asChild>
-            <TouchableOpacity style={[styles.menuButton, styles.attendanceButton]}>
-              <Ionicons name="camera" size={32} color="#fff" />
-              <Text style={styles.menuButtonText}>Mark Attendance</Text>
-              <Text style={styles.menuButtonDesc}>Clock in/out with face scan</Text>
+          <Link href="/login" asChild>
+            <TouchableOpacity style={[styles.menuButton, styles.loginButton]}>
+              <Ionicons name="scan" size={36} color="#fff" />
+              <Text style={styles.menuButtonText}>Login</Text>
+              <Text style={styles.menuButtonDesc}>Face scan or OTP</Text>
             </TouchableOpacity>
           </Link>
 
-          <Link href="/history" asChild>
-            <TouchableOpacity style={[styles.menuButton, styles.historyButton]}>
-              <Ionicons name="time" size={32} color="#fff" />
-              <Text style={styles.menuButtonText}>View History</Text>
-              <Text style={styles.menuButtonDesc}>Check attendance records</Text>
+          <Link href="/security" asChild>
+            <TouchableOpacity style={[styles.menuButton, styles.securityButton]}>
+              <Ionicons name="lock-closed" size={36} color="#fff" />
+              <Text style={styles.menuButtonText}>Security Gate</Text>
+              <Text style={styles.menuButtonDesc}>For gate staff only</Text>
             </TouchableOpacity>
           </Link>
+        </View>
 
-          <Link href="/admin" asChild>
-            <TouchableOpacity style={[styles.menuButton, styles.adminButton]}>
-              <Ionicons name="people" size={32} color="#fff" />
-              <Text style={styles.menuButtonText}>Admin Dashboard</Text>
-              <Text style={styles.menuButtonDesc}>View all attendance</Text>
-            </TouchableOpacity>
-          </Link>
+        <View style={styles.footer}>
+          <Ionicons name="information-circle-outline" size={20} color="#64748B" />
+          <Text style={styles.footerText}>Secure • Private • Fast</Text>
         </View>
       </View>
     </SafeAreaView>
@@ -55,7 +54,7 @@ export default function Index() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F7FA',
+    backgroundColor: '#F8FAFC',
   },
   content: {
     flex: 1,
@@ -63,54 +62,61 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    marginTop: 32,
-    marginBottom: 48,
+    marginTop: 48,
+    marginBottom: 64,
   },
   title: {
-    fontSize: 36,
+    fontSize: 40,
     fontWeight: 'bold',
-    color: '#2C3E50',
+    color: '#1E293B',
     marginTop: 16,
   },
   subtitle: {
     fontSize: 16,
-    color: '#7F8C8D',
+    color: '#64748B',
     marginTop: 8,
-    textAlign: 'center',
   },
   menuContainer: {
     gap: 16,
   },
   menuButton: {
-    backgroundColor: '#4A90E2',
-    padding: 24,
+    backgroundColor: '#2563EB',
+    padding: 28,
     borderRadius: 16,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
+    shadowRadius: 12,
+    elevation: 6,
   },
-  attendanceButton: {
-    backgroundColor: '#2ECC71',
+  loginButton: {
+    backgroundColor: '#10B981',
   },
-  historyButton: {
-    backgroundColor: '#9B59B6',
-  },
-  adminButton: {
-    backgroundColor: '#E67E22',
+  securityButton: {
+    backgroundColor: '#F59E0B',
   },
   menuButtonText: {
     color: '#fff',
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: 'bold',
     marginTop: 12,
   },
   menuButtonDesc: {
     color: '#fff',
     fontSize: 14,
-    marginTop: 4,
-    opacity: 0.9,
+    marginTop: 6,
+    opacity: 0.95,
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 'auto',
+    gap: 8,
+  },
+  footerText: {
+    color: '#64748B',
+    fontSize: 14,
   },
 });
