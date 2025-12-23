@@ -44,7 +44,7 @@ export default function Index() {
           <Link href="/security" asChild>
             <TouchableOpacity style={styles.menuButton}>
               <Ionicons name="lock-closed" size={24} color="#1E40AF" />
-              <Text style={styles.menuButtonText}>Security (Admin)</Text>
+              <Text style={styles.menuButtonText}>Admin Panel</Text>
             </TouchableOpacity>
           </Link>
         </View>
