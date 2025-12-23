@@ -11,9 +11,9 @@ export default function Index() {
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Ionicons name="shield-checkmark" size={80} color="#2563EB" />
+          <Ionicons name="shield-checkmark" size={120} color="#2563EB" />
           <Text style={styles.title}>SmartGate</Text>
-          <Text style={styles.subtitle}>Security-First Access Control</Text>
+          <Text style={styles.subtitle}>Community Security Control</Text>
         </View>
 
         <View style={styles.menuContainer}>
@@ -33,11 +33,19 @@ export default function Index() {
             </TouchableOpacity>
           </Link>
 
+          <Link href="/dashboard" asChild>
+            <TouchableOpacity style={[styles.menuButton, styles.dashboardButton]}>
+              <Ionicons name="person-circle" size={36} color="#fff" />
+              <Text style={styles.menuButtonText}>User Dashboard</Text>
+              <Text style={styles.menuButtonDesc}>View your profile</Text>
+            </TouchableOpacity>
+          </Link>
+
           <Link href="/security" asChild>
             <TouchableOpacity style={[styles.menuButton, styles.securityButton]}>
               <Ionicons name="lock-closed" size={36} color="#fff" />
-              <Text style={styles.menuButtonText}>Security Gate</Text>
-              <Text style={styles.menuButtonDesc}>For gate staff only</Text>
+              <Text style={styles.menuButtonText}>Security (Admin)</Text>
+              <Text style={styles.menuButtonDesc}>Admin access only</Text>
             </TouchableOpacity>
           </Link>
         </View>
