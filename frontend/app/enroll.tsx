@@ -183,7 +183,7 @@ export default function Enroll() {
       if (response.data.success) {
         Alert.alert(
           'Enrollment Submitted',
-          'Your enrollment has been submitted for admin approval. You will be notified once approved.',
+          'Your enrollment has been submitted for admin approval. You will be notified once approved.\n\n✓ App does not store Personal Identifiable Information (PII)\n✓ Liveness detection and anti-spoofing checks at enrollment and login\n✓ Privacy & Security are given priority',
           [
             {
               text: 'OK',
