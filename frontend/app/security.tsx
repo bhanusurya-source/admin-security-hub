@@ -202,7 +202,7 @@ export default function Security() {
           <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
             <Ionicons name="arrow-back" size={24} color="#1E293B" />
           </TouchableOpacity>
-          <Text style={styles.title}>Security (Admin)</Text>
+          <Text style={styles.title}>Admin Panel</Text>
         </View>
 
         <View style={styles.statsBar}>
