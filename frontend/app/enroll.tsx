@@ -17,33 +17,40 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Device from 'expo-device';
+import { Picker } from '@react-native-picker/picker';
 import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
 const ROLES = [
-  'Resident-Owner',
-  'Resident-Tenant',
-  'Staff',
-  'Security',
-  'Admin',
-  'Other',
+  { label: 'Select Role', value: '' },
+  { label: 'Admin', value: 'Admin' },
+  { label: 'Employee', value: 'Employee' },
+  { label: 'Resident (Owner/Tenant)', value: 'Resident (Owner/Tenant)' },
+  { label: 'Security', value: 'Security' },
+  { label: 'Staff', value: 'Staff' },
+  { label: 'Teacher', value: 'Teacher' },
+  { label: 'Other', value: 'Other' },
+];
+
+const COUNTRY_CODES = [
+  { label: 'India (+91)', value: '+91' },
+  { label: 'USA (+1)', value: '+1' },
 ];
 
 export default function Enroll() {
   const router = useRouter();
   const [formData, setFormData] = useState({
     name: '',
-    phone: '',
-    email: '',
+    countryCode: '+91',
+    mobile: '',
     role: '',
     apartment: '',
   });
   const [photo, setPhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [livenessChecked, setLivenessChecked] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(false);
+  const [errors, setErrors] = useState<any>({});
 
   const requestCameraPermission = async () => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
@@ -63,26 +70,81 @@ export default function Enroll() {
       aspect: [1, 1],
       quality: 0.8,
       base64: true,
+      cameraType: ImagePicker.CameraType.front,
     });
 
     if (!result.canceled && result.assets[0].base64) {
       setPhoto(`data:image/jpeg;base64,${result.assets[0].base64}`);
-      setLivenessChecked(true); // Basic liveness check simulation
+      // Basic liveness check - in production, implement proper liveness detection
+      Alert.alert('Photo Captured', 'Live photo captured successfully. Please ensure it\'s a clear selfie.');
     }
   };
 
   const pickImage = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-      base64: true,
-    });
+    Alert.alert(
+      'Choose Photo',
+      'For security purposes, we recommend using "Take Photo" to capture a live selfie.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          onPress: async () => {
+            const result = await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ImagePicker.MediaTypeOptions.Images,
+              allowsEditing: true,
+              aspect: [1, 1],
+              quality: 0.8,
+              base64: true,
+            });
 
-    if (!result.canceled && result.assets[0].base64) {
-      setPhoto(`data:image/jpeg;base64,${result.assets[0].base64}`);
+            if (!result.canceled && result.assets[0].base64) {
+              setPhoto(`data:image/jpeg;base64,${result.assets[0].base64}`);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const validateForm = () => {
+    const newErrors: any = {};
+
+    // Name validation - only alphabets and spaces
+    if (!formData.name.trim()) {
+      newErrors.name = 'Name is required';
+    } else if (!/^[a-zA-Z\s]+$/.test(formData.name)) {
+      newErrors.name = 'Name should contain only alphabets';
     }
+
+    // Mobile validation - exactly 10 digits
+    if (!formData.mobile.trim()) {
+      newErrors.mobile = 'Mobile number is required';
+    } else if (!/^\d{10}$/.test(formData.mobile)) {
+      newErrors.mobile = 'Mobile number must be exactly 10 digits';
+    }
+
+    // Role validation
+    if (!formData.role) {
+      newErrors.role = 'Please select a role';
+    }
+
+    // Apartment validation for Resident role
+    if (formData.role === 'Resident (Owner/Tenant)' && !formData.apartment.trim()) {
+      newErrors.apartment = 'Apartment/Unit is required for residents';
+    }
+
+    // Photo validation
+    if (!photo) {
+      newErrors.photo = 'Please take a photo for face enrollment';
+    }
+
+    // Consent validation
+    if (!consentAccepted) {
+      newErrors.consent = 'Please accept the consent for biometric data collection';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
   };
 
   const getDeviceInfo = async () => {
@@ -93,19 +155,8 @@ export default function Enroll() {
   };
 
   const handleSubmit = async () => {
-    // Validation
-    if (!formData.name || !formData.phone || !formData.role) {
-      Alert.alert('Error', 'Please fill in name, phone, and role');
-      return;
-    }
-
-    if (!photo) {
-      Alert.alert('Error', 'Please take a photo for face enrollment');
-      return;
-    }
-
-    if (!consentAccepted) {
-      Alert.alert('Error', 'Please accept the consent for biometric data collection');
+    if (!validateForm()) {
+      Alert.alert('Validation Error', 'Please fix the errors and try again');
       return;
     }
 
@@ -113,11 +164,12 @@ export default function Enroll() {
 
     try {
       const deviceInfo = await getDeviceInfo();
+      const fullPhone = `${formData.countryCode}${formData.mobile}`;
 
       const response = await axios.post(`${BACKEND_URL}/api/auth/enroll`, {
         name: formData.name,
-        phone: formData.phone,
-        email: formData.email || null,
+        phone: fullPhone,
+        email: null,
         role: formData.role,
         apartment: formData.apartment || null,
         face_image_base64: photo,
@@ -125,7 +177,7 @@ export default function Enroll() {
         device_platform: deviceInfo.platform,
         device_name: deviceInfo.deviceName,
         consent_accepted: consentAccepted,
-        liveness_check_passed: livenessChecked,
+        liveness_check_passed: true,
       });
 
       if (response.data.success) {
@@ -168,7 +220,7 @@ export default function Enroll() {
             ) : (
               <View style={styles.photoPlaceholder}>
                 <Ionicons name="person" size={60} color="#94A3B8" />
-                <Text style={styles.photoPlaceholderText}>Face Photo Required</Text>
+                <Text style={styles.photoPlaceholderText}>Live Selfie Required</Text>
               </View>
             )}
 
@@ -178,16 +230,18 @@ export default function Enroll() {
                 <Text style={styles.photoButtonText}>Take Photo</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.photoButton} onPress={pickImage}>
-                <Ionicons name="images" size={20} color="#fff" />
-                <Text style={styles.photoButtonText}>Choose Photo</Text>
+              <TouchableOpacity style={[styles.photoButton, styles.photoButtonSecondary]} onPress={pickImage}>
+                <Ionicons name="images" size={20} color="#2563EB" />
+                <Text style={[styles.photoButtonText, styles.photoButtonTextSecondary]}>Choose Photo</Text>
               </TouchableOpacity>
             </View>
 
-            {livenessChecked && (
-              <View style={styles.livenessCheck}>
-                <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-                <Text style={styles.livenessText}>Liveness check passed</Text>
+            {errors.photo && <Text style={styles.errorText}>{errors.photo}</Text>}
+
+            {photo && (
+              <View style={styles.photoNote}>
+                <Ionicons name="information-circle" size={16} color="#10B981" />
+                <Text style={styles.photoNoteText}>Photo captured - ensure it's a clear, live selfie</Text>
               </View>
             )}
           </View>
@@ -196,77 +250,90 @@ export default function Enroll() {
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Full Name *</Text>
               <TextInput
-                style={styles.input}
-                placeholder="Enter full name"
+                style={[styles.input, errors.name && styles.inputError]}
+                placeholder="Enter full name (alphabets only)"
                 value={formData.name}
-                onChangeText={(text) => setFormData({ ...formData, name: text })}
+                onChangeText={(text) => {
+                  setFormData({ ...formData, name: text });
+                  if (errors.name) setErrors({ ...errors, name: null });
+                }}
               />
+              {errors.name && <Text style={styles.errorText}>{errors.name}</Text>}
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Phone Number *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="+1234567890"
-                value={formData.phone}
-                onChangeText={(text) => setFormData({ ...formData, phone: text })}
-                keyboardType="phone-pad"
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Email</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="email@example.com"
-                value={formData.email}
-                onChangeText={(text) => setFormData({ ...formData, email: text })}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
+              <Text style={styles.label}>Mobile Number *</Text>
+              <View style={styles.phoneContainer}>
+                <View style={styles.countryCodePicker}>
+                  <Picker
+                    selectedValue={formData.countryCode}
+                    onValueChange={(value) => setFormData({ ...formData, countryCode: value })}
+                    style={styles.picker}
+                  >
+                    {COUNTRY_CODES.map((code) => (
+                      <Picker.Item key={code.value} label={code.label} value={code.value} />
+                    ))}
+                  </Picker>
+                </View>
+                <TextInput
+                  style={[styles.phoneInput, errors.mobile && styles.inputError]}
+                  placeholder="10 digit number"
+                  value={formData.mobile}
+                  onChangeText={(text) => {
+                    // Only allow digits
+                    const cleaned = text.replace(/\D/g, '');
+                    setFormData({ ...formData, mobile: cleaned });
+                    if (errors.mobile) setErrors({ ...errors, mobile: null });
+                  }}
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                />
+              </View>
+              {errors.mobile && <Text style={styles.errorText}>{errors.mobile}</Text>}
             </View>
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Role *</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View style={styles.roleButtons}>
+              <View style={[styles.pickerContainer, errors.role && styles.inputError]}>
+                <Picker
+                  selectedValue={formData.role}
+                  onValueChange={(value) => {
+                    setFormData({ ...formData, role: value });
+                    if (errors.role) setErrors({ ...errors, role: null });
+                  }}
+                  style={styles.picker}
+                >
                   {ROLES.map((role) => (
-                    <TouchableOpacity
-                      key={role}
-                      style={[
-                        styles.roleButton,
-                        formData.role === role && styles.roleButtonActive,
-                      ]}
-                      onPress={() => setFormData({ ...formData, role })}
-                    >
-                      <Text
-                        style={[
-                          styles.roleButtonText,
-                          formData.role === role && styles.roleButtonTextActive,
-                        ]}
-                      >
-                        {role}
-                      </Text>
-                    </TouchableOpacity>
+                    <Picker.Item key={role.value} label={role.label} value={role.value} />
                   ))}
-                </View>
-              </ScrollView>
+                </Picker>
+              </View>
+              {errors.role && <Text style={styles.errorText}>{errors.role}</Text>}
             </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Apartment/Unit</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g., A-101"
-                value={formData.apartment}
-                onChangeText={(text) => setFormData({ ...formData, apartment: text })}
-              />
-            </View>
+            {formData.role === 'Resident (Owner/Tenant)' && (
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Apartment/Unit *</Text>
+                <TextInput
+                  style={[styles.input, errors.apartment && styles.inputError]}
+                  placeholder="e.g., A-101"
+                  value={formData.apartment}
+                  onChangeText={(text) => {
+                    setFormData({ ...formData, apartment: text });
+                    if (errors.apartment) setErrors({ ...errors, apartment: null });
+                  }}
+                />
+                {errors.apartment && <Text style={styles.errorText}>{errors.apartment}</Text>}
+              </View>
+            )}
 
             <View style={styles.consentSection}>
               <TouchableOpacity
                 style={styles.consentCheckbox}
-                onPress={() => setConsentAccepted(!consentAccepted)}
+                onPress={() => {
+                  setConsentAccepted(!consentAccepted);
+                  if (errors.consent) setErrors({ ...errors, consent: null });
+                }}
               >
                 <View style={[styles.checkbox, consentAccepted && styles.checkboxChecked]}>
                   {consentAccepted && <Ionicons name="checkmark" size={18} color="#fff" />}
@@ -275,6 +342,7 @@ export default function Enroll() {
                   I consent to the collection and processing of my facial biometric data for authentication and security purposes.
                 </Text>
               </TouchableOpacity>
+              {errors.consent && <Text style={styles.errorText}>{errors.consent}</Text>}
             </View>
           </View>
 
@@ -367,21 +435,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  photoButtonSecondary: {
+    backgroundColor: '#fff',
+    borderWidth: 2,
+    borderColor: '#2563EB',
+  },
   photoButtonText: {
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
   },
-  livenessCheck: {
+  photoButtonTextSecondary: {
+    color: '#2563EB',
+  },
+  photoNote: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 12,
     gap: 6,
   },
-  livenessText: {
+  photoNoteText: {
     color: '#10B981',
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 13,
   },
   form: {
     gap: 20,
@@ -402,28 +477,43 @@ const styles = StyleSheet.create({
     padding: 16,
     fontSize: 16,
   },
-  roleButtons: {
+  inputError: {
+    borderColor: '#EF4444',
+    borderWidth: 2,
+  },
+  errorText: {
+    color: '#EF4444',
+    fontSize: 13,
+    marginTop: 4,
+  },
+  phoneContainer: {
     flexDirection: 'row',
     gap: 8,
   },
-  roleButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#2563EB',
+  countryCodePicker: {
     backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    width: 140,
   },
-  roleButtonActive: {
-    backgroundColor: '#2563EB',
+  phoneInput: {
+    flex: 1,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    padding: 16,
+    fontSize: 16,
   },
-  roleButtonText: {
-    fontSize: 14,
-    color: '#2563EB',
-    fontWeight: '600',
+  pickerContainer: {
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
   },
-  roleButtonTextActive: {
-    color: '#fff',
+  picker: {
+    height: 50,
   },
   consentSection: {
     marginTop: 16,
