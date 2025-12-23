@@ -49,8 +49,8 @@ export default function Security() {
       return;
     }
 
-    if (role !== 'Security' && role !== 'Admin') {
-      Alert.alert('Access Denied', 'This section is for Security and Admin users only', [
+    if (role !== 'Admin') {
+      Alert.alert('Access Denied', 'This section is for Admin users only', [
         { text: 'OK', onPress: () => router.back() },
       ]);
       return;
