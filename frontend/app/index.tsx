@@ -101,6 +101,9 @@ const styles = StyleSheet.create({
   loginButton: {
     backgroundColor: '#10B981',
   },
+  dashboardButton: {
+    backgroundColor: '#9B59B6',
+  },
   securityButton: {
     backgroundColor: '#F59E0B',
   },
