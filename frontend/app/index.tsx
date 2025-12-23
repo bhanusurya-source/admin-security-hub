@@ -13,39 +13,38 @@ export default function Index() {
         <View style={styles.header}>
           <Ionicons name="shield-checkmark" size={80} color="#2563EB" />
           <Text style={styles.title}>SmartGate</Text>
-          <Text style={styles.subtitle}>Community Security Control</Text>
+          <Text style={styles.subtitle}>Security App for Community</Text>
         </View>
 
         <View style={styles.menuContainer}>
           <Link href="/enroll" asChild>
-            <TouchableOpacity style={styles.menuButton}>
-              <Ionicons name="person-add" size={28} color="#fff" />
-              <Text style={styles.menuButtonText}>Enrollment</Text>
-              <Text style={styles.menuButtonDesc}>with Facial Recognition</Text>
+            <TouchableOpacity style={styles.enrollmentButton}>
+              <View style={styles.enrollmentFirstLine}>
+                <Ionicons name="person-add" size={28} color="#fff" />
+                <Text style={styles.enrollmentText}>Enrollment</Text>
+              </View>
+              <Text style={styles.enrollmentDesc}>with Facial Recognition</Text>
             </TouchableOpacity>
           </Link>
 
           <Link href="/login" asChild>
-            <TouchableOpacity style={[styles.menuButton, styles.loginButton]}>
-              <Ionicons name="scan" size={28} color="#fff" />
+            <TouchableOpacity style={styles.menuButton}>
+              <Ionicons name="scan" size={24} color="#1E40AF" />
               <Text style={styles.menuButtonText}>Login</Text>
-              <Text style={styles.menuButtonDesc}>Face scan or OTP</Text>
             </TouchableOpacity>
           </Link>
 
           <Link href="/dashboard" asChild>
-            <TouchableOpacity style={[styles.menuButton, styles.dashboardButton]}>
-              <Ionicons name="person-circle" size={28} color="#fff" />
+            <TouchableOpacity style={styles.menuButton}>
+              <Ionicons name="person-circle" size={24} color="#1E40AF" />
               <Text style={styles.menuButtonText}>User Dashboard</Text>
-              <Text style={styles.menuButtonDesc}>View your profile</Text>
             </TouchableOpacity>
           </Link>
 
           <Link href="/security" asChild>
-            <TouchableOpacity style={[styles.menuButton, styles.securityButton]}>
-              <Ionicons name="lock-closed" size={28} color="#fff" />
+            <TouchableOpacity style={styles.menuButton}>
+              <Ionicons name="lock-closed" size={24} color="#1E40AF" />
               <Text style={styles.menuButtonText}>Security (Admin)</Text>
-              <Text style={styles.menuButtonDesc}>Admin access only</Text>
             </TouchableOpacity>
           </Link>
         </View>
