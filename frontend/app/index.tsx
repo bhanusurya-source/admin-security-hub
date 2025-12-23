@@ -195,6 +195,6 @@ const styles = StyleSheet.create({
   },
   footerText: {
     color: '#64748B',
-    fontSize: 12,
+    fontSize: 15,
   },
 });
