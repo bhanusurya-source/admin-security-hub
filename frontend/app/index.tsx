@@ -1,11 +1,35 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, Platform, BackHandler } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function Index() {
   const router = useRouter();
+
+  const handleExit = () => {
+    Alert.alert(
+      'Exit Application',
+      'Are you sure you want to exit?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Exit', 
+          style: 'destructive', 
+          onPress: () => {
+            if (Platform.OS === 'android') {
+              BackHandler.exitApp();
+            } else if (Platform.OS === 'ios') {
+              // iOS doesn't allow programmatic exit
+              Alert.alert('Exit', 'Press home button to exit the app');
+            } else {
+              Alert.alert('Exit', 'Please close the browser tab to exit');
+            }
+          }
+        }
+      ]
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>
