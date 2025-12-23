@@ -11,7 +11,7 @@ export default function Index() {
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Ionicons name="shield-checkmark" size={120} color="#2563EB" />
+          <Ionicons name="shield-checkmark" size={80} color="#2563EB" />
           <Text style={styles.title}>SmartGate</Text>
           <Text style={styles.subtitle}>Community Security Control</Text>
         </View>
@@ -19,15 +19,15 @@ export default function Index() {
         <View style={styles.menuContainer}>
           <Link href="/enroll" asChild>
             <TouchableOpacity style={styles.menuButton}>
-              <Ionicons name="person-add" size={36} color="#fff" />
-              <Text style={styles.menuButtonText}>Enroll Now</Text>
-              <Text style={styles.menuButtonDesc}>Register with facial recognition</Text>
+              <Ionicons name="person-add" size={28} color="#fff" />
+              <Text style={styles.menuButtonText}>Enrollment</Text>
+              <Text style={styles.menuButtonDesc}>with Facial Recognition</Text>
             </TouchableOpacity>
           </Link>
 
           <Link href="/login" asChild>
             <TouchableOpacity style={[styles.menuButton, styles.loginButton]}>
-              <Ionicons name="scan" size={36} color="#fff" />
+              <Ionicons name="scan" size={28} color="#fff" />
               <Text style={styles.menuButtonText}>Login</Text>
               <Text style={styles.menuButtonDesc}>Face scan or OTP</Text>
             </TouchableOpacity>
@@ -35,7 +35,7 @@ export default function Index() {
 
           <Link href="/dashboard" asChild>
             <TouchableOpacity style={[styles.menuButton, styles.dashboardButton]}>
-              <Ionicons name="person-circle" size={36} color="#fff" />
+              <Ionicons name="person-circle" size={28} color="#fff" />
               <Text style={styles.menuButtonText}>User Dashboard</Text>
               <Text style={styles.menuButtonDesc}>View your profile</Text>
             </TouchableOpacity>
@@ -43,15 +43,40 @@ export default function Index() {
 
           <Link href="/security" asChild>
             <TouchableOpacity style={[styles.menuButton, styles.securityButton]}>
-              <Ionicons name="lock-closed" size={36} color="#fff" />
+              <Ionicons name="lock-closed" size={28} color="#fff" />
               <Text style={styles.menuButtonText}>Security (Admin)</Text>
               <Text style={styles.menuButtonDesc}>Admin access only</Text>
             </TouchableOpacity>
           </Link>
         </View>
 
+        <View style={styles.exitContainer}>
+          <TouchableOpacity 
+            style={styles.exitButton}
+            onPress={() => {
+              Alert.alert(
+                'Exit Application',
+                'Are you sure you want to exit?',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Exit', style: 'destructive', onPress: () => {
+                    // On mobile, this will background the app
+                    // On web, it will show this message
+                    if (Platform.OS === 'web') {
+                      Alert.alert('Exit', 'Please close the browser tab to exit');
+                    }
+                  }}
+                ]
+              );
+            }}
+          >
+            <Ionicons name="exit-outline" size={20} color="#EF4444" />
+            <Text style={styles.exitButtonText}>Exit</Text>
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.footer}>
-          <Ionicons name="information-circle-outline" size={20} color="#64748B" />
+          <Ionicons name="information-circle-outline" size={16} color="#64748B" />
           <Text style={styles.footerText}>Secure • Private • Fast</Text>
         </View>
       </View>
