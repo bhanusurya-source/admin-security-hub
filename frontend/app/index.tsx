@@ -12,7 +12,7 @@ export default function Index() {
       <View style={styles.content}>
         <View style={styles.header}>
           <Ionicons name="shield-checkmark" size={80} color="#2563EB" />
-          <Text style={styles.title}>SmartGate</Text>
+          <Text style={styles.title}>SmartGate v1.0</Text>
           <Text style={styles.subtitle}>Security App for Community</Text>
         </View>
 
