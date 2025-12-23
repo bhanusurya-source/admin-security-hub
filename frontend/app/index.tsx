@@ -76,22 +76,7 @@ export default function Index() {
         <View style={styles.exitContainer}>
           <TouchableOpacity 
             style={styles.exitButton}
-            onPress={() => {
-              Alert.alert(
-                'Exit Application',
-                'Are you sure you want to exit?',
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Exit', style: 'destructive', onPress: () => {
-                    // On mobile, this will background the app
-                    // On web, it will show this message
-                    if (Platform.OS === 'web') {
-                      Alert.alert('Exit', 'Please close the browser tab to exit');
-                    }
-                  }}
-                ]
-              );
-            }}
+            onPress={handleExit}
           >
             <Ionicons name="exit-outline" size={20} color="#EF4444" />
             <Text style={styles.exitButtonText}>Exit</Text>
