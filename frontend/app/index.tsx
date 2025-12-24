@@ -84,8 +84,8 @@ export default function Index() {
         </View>
 
         <View style={styles.footer}>
-          <Ionicons name="information-circle-outline" size={16} color="#64748B" />
           <Text style={styles.footerText}>Secure • Private • Fast</Text>
+          <Text style={styles.versionText}>v1.0 | 2025 | DataDice Technologies Pvt. Ltd.</Text>
         </View>
       </View>
     </SafeAreaView>
