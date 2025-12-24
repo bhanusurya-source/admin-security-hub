@@ -195,15 +195,19 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   footer: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 'auto',
-    gap: 6,
+    gap: 4,
     paddingBottom: 8,
   },
   footerText: {
     color: '#64748B',
     fontSize: 15,
+  },
+  versionText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    textAlign: 'center',
   },
 });
