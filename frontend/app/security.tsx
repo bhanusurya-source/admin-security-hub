@@ -8,6 +8,8 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
+  TextInput,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,26 +19,44 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
-interface AccessRequest {
+type TabType = 'pending' | 'users' | 'stats';
+
+interface User {
   id: string;
-  user_id: string | null;
-  user: any;
-  method: string;
-  result: string;
-  confidence: number | null;
-  timestamp: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  role: string;
+  apartment: string | null;
+  status: string;
+  created_at: string;
+}
+
+interface PendingUser extends User {
+  has_face_template: boolean;
+  liveness_passed: boolean;
+  device_platform: string | null;
 }
 
 export default function Security() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [requests, setRequests] = useState<AccessRequest[]>([]);
+  const [activeTab, setActiveTab] = useState<TabType>('pending');
+  const [pendingUsers, setPendingUsers] = useState<PendingUser[]>([]);
+  const [allUsers, setAllUsers] = useState<User[]>([]);
+  const [filteredUsers, setFilteredUsers] = useState<User[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [stats, setStats] = useState<any>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
 
   useEffect(() => {
     checkAuth();
   }, []);
+
+  useEffect(() => {
+    filterUsers();
+  }, [searchQuery, allUsers]);
 
   const checkAuth = async () => {
     const role = await AsyncStorage.getItem('user_role');
@@ -57,143 +77,365 @@ export default function Security() {
     }
 
     setUserRole(role);
-    fetchAccessRequests();
+    fetchData();
   };
 
-  const fetchAccessRequests = async () => {
+  const fetchData = async () => {
+    switch (activeTab) {
+      case 'pending':
+        await fetchPendingEnrollments();
+        break;
+      case 'users':
+        await fetchAllUsers();
+        break;
+      case 'stats':
+        await fetchStats();
+        break;
+    }
+  };
+
+  const fetchPendingEnrollments = async () => {
     try {
       const token = await AsyncStorage.getItem('access_token');
-
-      const response = await axios.get(`${BACKEND_URL}/api/security/access-requests`, {
+      const response = await axios.get(`${BACKEND_URL}/api/admin/enrollments`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
       if (response.data.success) {
-        setRequests(response.data.requests);
+        setPendingUsers(response.data.enrollments);
       }
     } catch (error: any) {
-      Alert.alert('Error', 'Failed to fetch access requests');
+      Alert.alert('Error', 'Failed to fetch pending enrollments');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   };
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchAccessRequests();
-  };
-
-  const makeDecision = async (userId: string, decision: 'allow' | 'deny') => {
+  const fetchAllUsers = async () => {
     try {
       const token = await AsyncStorage.getItem('access_token');
+      const response = await axios.get(`${BACKEND_URL}/api/admin/users`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
+      if (response.data.success) {
+        setAllUsers(response.data.users);
+        setFilteredUsers(response.data.users);
+      }
+    } catch (error: any) {
+      Alert.alert('Error', 'Failed to fetch users');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  const fetchStats = async () => {
+    try {
+      const token = await AsyncStorage.getItem('access_token');
+      const response = await axios.get(`${BACKEND_URL}/api/admin/stats`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (response.data.success) {
+        setStats(response.data.stats);
+      }
+    } catch (error: any) {
+      Alert.alert('Error', 'Failed to fetch statistics');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  const filterUsers = () => {
+    if (!searchQuery.trim()) {
+      setFilteredUsers(allUsers);
+      return;
+    }
+
+    const query = searchQuery.toLowerCase();
+    const filtered = allUsers.filter(
+      (user) =>
+        user.name.toLowerCase().includes(query) ||
+        user.phone.toLowerCase().includes(query) ||
+        user.role.toLowerCase().includes(query)
+    );
+    setFilteredUsers(filtered);
+  };
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchData();
+  };
+
+  const handleApprove = async (userId: string, targetType: 'enrollment' | 'user') => {
+    try {
+      const token = await AsyncStorage.getItem('access_token');
       await axios.post(
-        `${BACKEND_URL}/api/security/decision`,
+        `${BACKEND_URL}/api/admin/approve`,
         {
-          user_id: userId,
-          decision: decision,
-          reason: `Manual ${decision} by security`,
-          manual_override: true,
+          target_id: userId,
+          target_type: targetType,
+          action: 'approve',
         },
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
+        { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      Alert.alert('Success', `Access ${decision}ed`);
-      fetchAccessRequests();
+      Alert.alert('Success', 'User approved successfully');
+      fetchData();
     } catch (error: any) {
-      Alert.alert('Error', 'Failed to record decision');
+      Alert.alert('Error', 'Failed to approve user');
     }
   };
 
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+  const handleReject = async (userId: string, targetType: 'enrollment' | 'user') => {
+    Alert.alert(
+      'Confirm Rejection',
+      'Are you sure you want to reject this user?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reject',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const token = await AsyncStorage.getItem('access_token');
+              await axios.post(
+                `${BACKEND_URL}/api/admin/approve`,
+                {
+                  target_id: userId,
+                  target_type: targetType,
+                  action: 'reject',
+                },
+                { headers: { Authorization: `Bearer ${token}` } }
+              );
+
+              Alert.alert('Success', 'User rejected');
+              fetchData();
+            } catch (error: any) {
+              Alert.alert('Error', 'Failed to reject user');
+            }
+          },
+        },
+      ]
+    );
   };
 
-  const getStatusColor = (result: string) => {
-    switch (result) {
-      case 'success':
-        return '#10B981';
-      case 'failure':
-        return '#EF4444';
-      case 'pending':
-        return '#F59E0B';
-      default:
-        return '#64748B';
+  const handleDeleteUser = async (userId: string, userName: string) => {
+    Alert.alert(
+      'Delete User',
+      `Are you sure you want to delete ${userName}? This action cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const token = await AsyncStorage.getItem('access_token');
+              await axios.delete(`${BACKEND_URL}/api/admin/users/${userId}`, {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+
+              Alert.alert('Success', 'User deleted successfully');
+              fetchAllUsers();
+            } catch (error: any) {
+              const errorMsg = error.response?.data?.detail || 'Failed to delete user';
+              Alert.alert('Error', errorMsg);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleChangeStatus = async (userId: string, currentStatus: string) => {
+    Alert.alert(
+      'Change Status',
+      'Select new status:',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Approved',
+          onPress: () => updateStatus(userId, 'approved'),
+        },
+        {
+          text: 'Blocked',
+          style: 'destructive',
+          onPress: () => updateStatus(userId, 'blocked'),
+        },
+        {
+          text: 'Pending',
+          onPress: () => updateStatus(userId, 'pending'),
+        },
+      ]
+    );
+  };
+
+  const updateStatus = async (userId: string, newStatus: string) => {
+    try {
+      const token = await AsyncStorage.getItem('access_token');
+      await axios.patch(
+        `${BACKEND_URL}/api/admin/users/${userId}/status?status=${newStatus}`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      Alert.alert('Success', `Status updated to ${newStatus}`);
+      fetchAllUsers();
+    } catch (error: any) {
+      Alert.alert('Error', 'Failed to update status');
     }
   };
 
-  const renderRequest = ({ item }: { item: AccessRequest }) => (
-    <View style={styles.requestCard}>
-      <View style={styles.requestHeader}>
+  const renderPendingUser = ({ item }: { item: PendingUser }) => (
+    <View style={styles.userCard}>
+      <View style={styles.userHeader}>
         <View style={styles.userInfo}>
-          {item.user ? (
-            <>
-              <Text style={styles.userName}>{item.user.name}</Text>
-              <Text style={styles.userRole}>{item.user.role}</Text>
-              {item.user.apartment && (
-                <Text style={styles.userApartment}>Unit: {item.user.apartment}</Text>
-              )}
-            </>
-          ) : (
-            <Text style={styles.unknownUser}>Unknown User</Text>
-          )}
-        </View>
-        <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.result) }]}>
-          <Text style={styles.statusText}>{item.result.toUpperCase()}</Text>
+          <Text style={styles.userName}>{item.name}</Text>
+          <Text style={styles.userPhone}>{item.phone}</Text>
+          <Text style={styles.userRole}>{item.role}</Text>
         </View>
       </View>
 
-      <View style={styles.requestDetails}>
+      <View style={styles.userDetails}>
         <View style={styles.detailRow}>
-          <Ionicons name="shield-checkmark" size={16} color="#64748B" />
-          <Text style={styles.detailText}>Method: {item.method}</Text>
+          <Ionicons
+            name={item.has_face_template ? 'checkmark-circle' : 'close-circle'}
+            size={16}
+            color={item.has_face_template ? '#10B981' : '#EF4444'}
+          />
+          <Text style={styles.detailText}>Face Template</Text>
         </View>
-
         <View style={styles.detailRow}>
-          <Ionicons name="time" size={16} color="#64748B" />
-          <Text style={styles.detailText}>{formatTime(item.timestamp)}</Text>
+          <Ionicons
+            name={item.liveness_passed ? 'checkmark-circle' : 'close-circle'}
+            size={16}
+            color={item.liveness_passed ? '#10B981' : '#EF4444'}
+          />
+          <Text style={styles.detailText}>Liveness Check</Text>
         </View>
-
-        {item.confidence && (
-          <View style={styles.detailRow}>
-            <Ionicons name="analytics" size={16} color="#64748B" />
-            <Text style={styles.detailText}>
-              Confidence: {Math.round(item.confidence)}%
-            </Text>
-          </View>
-        )}
       </View>
 
-      {item.user_id && item.result === 'success' && (
-        <View style={styles.actions}>
-          <TouchableOpacity
-            style={[styles.actionButton, styles.allowButton]}
-            onPress={() => makeDecision(item.user_id!, 'allow')}
-          >
-            <Ionicons name="checkmark-circle" size={20} color="#fff" />
-            <Text style={styles.actionButtonText}>Allow</Text>
-          </TouchableOpacity>
+      <View style={styles.actions}>
+        <TouchableOpacity
+          style={[styles.actionButton, styles.approveButton]}
+          onPress={() => handleApprove(item.id, 'enrollment')}
+        >
+          <Ionicons name="checkmark" size={18} color="#fff" />
+          <Text style={styles.actionButtonText}>Approve</Text>
+        </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.actionButton, styles.denyButton]}
-            onPress={() => makeDecision(item.user_id!, 'deny')}
-          >
-            <Ionicons name="close-circle" size={20} color="#fff" />
-            <Text style={styles.actionButtonText}>Deny</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+        <TouchableOpacity
+          style={[styles.actionButton, styles.rejectButton]}
+          onPress={() => handleReject(item.id, 'enrollment')}
+        >
+          <Ionicons name="close" size={18} color="#fff" />
+          <Text style={styles.actionButtonText}>Reject</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
+
+  const renderUser = ({ item }: { item: User }) => (
+    <View style={styles.userCard}>
+      <View style={styles.userHeader}>
+        <View style={styles.userInfo}>
+          <Text style={styles.userName}>{item.name}</Text>
+          <Text style={styles.userPhone}>{item.phone}</Text>
+          <Text style={styles.userRole}>{item.role}</Text>
+          {item.apartment && (
+            <Text style={styles.userApartment}>Unit: {item.apartment}</Text>
+          )}
+        </View>
+        <View style={[styles.statusBadge, getStatusStyle(item.status)]}>
+          <Text style={styles.statusText}>{item.status}</Text>
+        </View>
+      </View>
+
+      <View style={styles.actions}>
+        <TouchableOpacity
+          style={[styles.actionButton, styles.statusButton]}
+          onPress={() => handleChangeStatus(item.id, item.status)}
+        >
+          <Ionicons name="swap-horizontal" size={18} color="#fff" />
+          <Text style={styles.actionButtonText}>Status</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.actionButton, styles.deleteButton]}
+          onPress={() => handleDeleteUser(item.id, item.name)}
+        >
+          <Ionicons name="trash" size={18} color="#fff" />
+          <Text style={styles.actionButtonText}>Delete</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const getStatusStyle = (status: string) => {
+    switch (status) {
+      case 'approved':
+        return { backgroundColor: '#D1FAE5' };
+      case 'pending':
+        return { backgroundColor: '#FEF3C7' };
+      case 'blocked':
+        return { backgroundColor: '#FEE2E2' };
+      default:
+        return { backgroundColor: '#F3F4F6' };
+    }
+  };
+
+  const renderStats = () => {
+    if (!stats) return null;
+
+    return (
+      <ScrollView style={styles.statsContainer}>
+        <View style={styles.statsGrid}>
+          <View style={styles.statCard}>
+            <Text style={styles.statNumber}>{stats.total_users}</Text>
+            <Text style={styles.statLabel}>Total Users</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statNumber}>{stats.approved_users}</Text>
+            <Text style={styles.statLabel}>Approved</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statNumber}>{stats.pending_enrollments}</Text>
+            <Text style={styles.statLabel}>Pending</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statNumber}>{stats.pending_devices}</Text>
+            <Text style={styles.statLabel}>Pending Devices</Text>
+          </View>
+        </View>
+
+        <View style={styles.statsSection}>
+          <Text style={styles.statsSectionTitle}>Authentication Statistics</Text>
+          <View style={styles.statsRow}>
+            <Text style={styles.statsRowLabel}>Failed Auths (24h):</Text>
+            <Text style={styles.statsRowValue}>{stats.failed_auths_24h}</Text>
+          </View>
+          <View style={styles.statsRow}>
+            <Text style={styles.statsRowLabel}>FRT Authentications:</Text>
+            <Text style={styles.statsRowValue}>{stats.frt_authentications}</Text>
+          </View>
+          <View style={styles.statsRow}>
+            <Text style={styles.statsRowLabel}>OTP Authentications:</Text>
+            <Text style={styles.statsRowValue}>{stats.otp_authentications}</Text>
+          </View>
+          <View style={styles.statsRow}>
+            <Text style={styles.statsRowLabel}>FRT Adoption Rate:</Text>
+            <Text style={[styles.statsRowValue, styles.statsHighlight]}>
+              {stats.frt_adoption_rate}%
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -205,45 +447,103 @@ export default function Security() {
           <Text style={styles.title}>Admin Panel</Text>
         </View>
 
-        <View style={styles.statsBar}>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{requests.length}</Text>
-            <Text style={styles.statLabel}>Total Requests</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>
-              {requests.filter((r) => r.result === 'success').length}
+        <View style={styles.tabs}>
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'pending' && styles.tabActive]}
+            onPress={() => {
+              setActiveTab('pending');
+              setLoading(true);
+              fetchPendingEnrollments();
+            }}
+          >
+            <Ionicons
+              name="time"
+              size={20}
+              color={activeTab === 'pending' ? '#2563EB' : '#64748B'}
+            />
+            <Text
+              style={[styles.tabText, activeTab === 'pending' && styles.tabTextActive]}
+            >
+              Pending
             </Text>
-            <Text style={styles.statLabel}>Successful</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>
-              {requests.filter((r) => r.result === 'failure').length}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'users' && styles.tabActive]}
+            onPress={() => {
+              setActiveTab('users');
+              setLoading(true);
+              fetchAllUsers();
+            }}
+          >
+            <Ionicons
+              name="people"
+              size={20}
+              color={activeTab === 'users' ? '#2563EB' : '#64748B'}
+            />
+            <Text style={[styles.tabText, activeTab === 'users' && styles.tabTextActive]}>
+              All Users
             </Text>
-            <Text style={styles.statLabel}>Failed</Text>
-          </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'stats' && styles.tabActive]}
+            onPress={() => {
+              setActiveTab('stats');
+              setLoading(true);
+              fetchStats();
+            }}
+          >
+            <Ionicons
+              name="stats-chart"
+              size={20}
+              color={activeTab === 'stats' ? '#2563EB' : '#64748B'}
+            />
+            <Text style={[styles.tabText, activeTab === 'stats' && styles.tabTextActive]}>
+              Stats
+            </Text>
+          </TouchableOpacity>
         </View>
+
+        {activeTab === 'users' && (
+          <View style={styles.searchContainer}>
+            <Ionicons name="search" size={20} color="#64748B" />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search by name, phone, or role"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+          </View>
+        )}
 
         {loading ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color="#2563EB" />
           </View>
-        ) : requests.length > 0 ? (
+        ) : activeTab === 'stats' ? (
+          renderStats()
+        ) : (
           <FlatList
-            data={requests}
-            renderItem={renderRequest}
+            data={activeTab === 'pending' ? pendingUsers : filteredUsers}
+            renderItem={activeTab === 'pending' ? renderPendingUser : renderUser}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
             }
+            ListEmptyComponent={
+              <View style={styles.emptyContainer}>
+                <Ionicons name="folder-open-outline" size={80} color="#CBD5E1" />
+                <Text style={styles.emptyText}>
+                  {activeTab === 'pending'
+                    ? 'No pending enrollments'
+                    : 'No users found'}
+                </Text>
+              </View>
+            }
           />
-        ) : (
-          <View style={styles.emptyContainer}>
-            <Ionicons name="shield-checkmark-outline" size={80} color="#CBD5E1" />
-            <Text style={styles.emptyText}>No access requests yet</Text>
-          </View>
         )}
       </View>
     </SafeAreaView>
@@ -262,7 +562,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 16,
   },
   backButton: {
     padding: 8,
@@ -273,32 +573,51 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#1E293B',
   },
-  statsBar: {
+  tabs: {
     flexDirection: 'row',
     backgroundColor: '#fff',
     borderRadius: 12,
-    padding: 16,
+    padding: 4,
     marginBottom: 16,
-    gap: 16,
   },
-  statItem: {
+  tab: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    borderRadius: 8,
+    gap: 6,
   },
-  statNumber: {
-    fontSize: 24,
-    fontWeight: 'bold',
+  tabActive: {
+    backgroundColor: '#EFF6FF',
+  },
+  tabText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  tabTextActive: {
     color: '#2563EB',
   },
-  statLabel: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 4,
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    marginBottom: 16,
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    padding: 12,
+    fontSize: 15,
   },
   listContent: {
     paddingBottom: 24,
   },
-  requestCard: {
+  userCard: {
     backgroundColor: '#fff',
     borderRadius: 12,
     padding: 16,
@@ -309,7 +628,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
-  requestHeader: {
+  userHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
@@ -323,20 +642,20 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#1E293B',
   },
-  userRole: {
+  userPhone: {
     fontSize: 14,
     color: '#64748B',
+    marginTop: 2,
+  },
+  userRole: {
+    fontSize: 13,
+    color: '#94A3B8',
     marginTop: 2,
   },
   userApartment: {
     fontSize: 13,
     color: '#94A3B8',
     marginTop: 2,
-  },
-  unknownUser: {
-    fontSize: 16,
-    color: '#EF4444',
-    fontStyle: 'italic',
   },
   statusBadge: {
     paddingHorizontal: 12,
@@ -346,11 +665,12 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#fff',
+    color: '#1E293B',
+    textTransform: 'capitalize',
   },
-  requestDetails: {
-    gap: 8,
+  userDetails: {
     marginBottom: 12,
+    gap: 8,
   },
   detailRow: {
     flexDirection: 'row',
@@ -364,10 +684,7 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    marginTop: 8,
   },
   actionButton: {
     flex: 1,
@@ -378,16 +695,85 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     gap: 6,
   },
-  allowButton: {
+  approveButton: {
     backgroundColor: '#10B981',
   },
-  denyButton: {
+  rejectButton: {
+    backgroundColor: '#EF4444',
+  },
+  statusButton: {
+    backgroundColor: '#F59E0B',
+  },
+  deleteButton: {
     backgroundColor: '#EF4444',
   },
   actionButtonText: {
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
+  },
+  statsContainer: {
+    flex: 1,
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginBottom: 24,
+  },
+  statCard: {
+    flex: 1,
+    minWidth: '45%',
+    backgroundColor: '#fff',
+    padding: 20,
+    borderRadius: 12,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  statNumber: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#2563EB',
+  },
+  statLabel: {
+    fontSize: 13,
+    color: '#64748B',
+    marginTop: 4,
+  },
+  statsSection: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 20,
+  },
+  statsSectionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1E293B',
+    marginBottom: 16,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  statsRowLabel: {
+    fontSize: 14,
+    color: '#64748B',
+  },
+  statsRowValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  statsHighlight: {
+    color: '#2563EB',
+    fontSize: 16,
   },
   centerContainer: {
     flex: 1,
@@ -398,6 +784,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingTop: 60,
   },
   emptyText: {
     fontSize: 16,
