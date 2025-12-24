@@ -977,6 +977,89 @@ async def make_access_decision(request: AccessDecisionRequest, current_user: dic
         logger.error(f"Access decision error: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to record decision")
 
+@api_router.delete("/admin/users/{user_id}")
+async def delete_user(user_id: str, current_user: dict = Depends(get_current_admin)):
+    """Delete a user and all related data"""
+    try:
+        # Get user info before deletion
+        user = await db.users.find_one({"id": user_id})
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        
+        # Prevent deleting yourself
+        if user_id == current_user["id"]:
+            raise HTTPException(status_code=400, detail="Cannot delete your own account")
+        
+        # Delete user and all related data
+        await db.users.delete_one({"id": user_id})
+        await db.face_templates.delete_many({"user_id": user_id})
+        await db.devices.delete_many({"user_id": user_id})
+        await db.auth_attempts.delete_many({"user_id": user_id})
+        await db.consent_records.delete_many({"user_id": user_id})
+        
+        # Log admin action
+        await log_admin_action(
+            admin_id=current_user["id"],
+            admin_name=current_user["name"],
+            action_type="delete_user",
+            target_id=user_id,
+            target_type="user",
+            details={"user_name": user["name"], "user_phone": user["phone"]}
+        )
+        
+        return {
+            "success": True,
+            "message": f"User {user['name']} deleted successfully"
+        }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Delete user error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to delete user")
+
+@api_router.patch("/admin/users/{user_id}/status")
+async def update_user_status(
+    user_id: str, 
+    status: str,
+    current_user: dict = Depends(get_current_admin)
+):
+    """Update user status (approved, pending, blocked)"""
+    try:
+        valid_statuses = ["pending", "approved", "blocked"]
+        if status not in valid_statuses:
+            raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {valid_statuses}")
+        
+        user = await db.users.find_one({"id": user_id})
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        
+        await db.users.update_one(
+            {"id": user_id},
+            {"$set": {"status": status, "updated_at": datetime.utcnow()}}
+        )
+        
+        # Log admin action
+        await log_admin_action(
+            admin_id=current_user["id"],
+            admin_name=current_user["name"],
+            action_type="update_user_status",
+            target_id=user_id,
+            target_type="user",
+            details={"old_status": user["status"], "new_status": status}
+        )
+        
+        return {
+            "success": True,
+            "message": f"User status updated to {status}"
+        }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Update user status error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to update user status")
+
 # ==================== USER ENDPOINTS ====================
 
 @api_router.get("/user/profile")
