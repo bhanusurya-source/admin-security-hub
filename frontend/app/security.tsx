@@ -48,6 +48,7 @@ export default function Security() {
   const [filteredUsers, setFilteredUsers] = useState<User[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [stats, setStats] = useState<any>(null);
+  const [logs, setLogs] = useState<any[]>([]);
   const [userRole, setUserRole] = useState<string | null>(null);
 
   useEffect(() => {
