@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function Index() {
   const router = useRouter();
-  const [userRole, setUserRole] = React.useState<string | null>(null);
+  const [userRole, setUserRole] = React.useState(null);
 
   const checkUserRole = React.useCallback(async () => {
     const role = await AsyncStorage.getItem('user_role');
