@@ -294,9 +294,8 @@ const styles = StyleSheet.create({
   footer: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 20,
     gap: 4,
-    paddingBottom: 8,
+    paddingBottom: 16,
   },
   footerText: {
     color: '#64748B',
