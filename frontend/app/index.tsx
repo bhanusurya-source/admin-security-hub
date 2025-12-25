@@ -162,6 +162,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 0.25,
   },
+  logoImage: {
+    width: 60,
+    height: 60,
+  },
   logoLabel: {
     fontSize: 12,
     fontWeight: '600',
@@ -172,6 +176,10 @@ const styles = StyleSheet.create({
   brandingCenter: {
     alignItems: 'center',
     flex: 0.5,
+  },
+  brandImage: {
+    width: 150,
+    height: 40,
   },
   brandName: {
     fontSize: 32,
