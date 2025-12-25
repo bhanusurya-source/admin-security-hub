@@ -133,7 +133,7 @@ export default function Index() {
             <Text style={styles.boldText}>v1.0</Text> | <Text style={styles.boldText}>2025</Text> | <Text style={styles.boldText}>DataDice Technologies Pvt. Ltd.</Text>
           </Text>
         </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
