@@ -44,13 +44,26 @@ export default function Index() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Ionicons name="shield-checkmark" size={80} color="#2563EB" />
-          <Text style={styles.title}>SmartGate</Text>
-          <Text style={styles.subtitle}>Security App for Community</Text>
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+        {/* Header with Logos */}
+        <View style={styles.headerRow}>
+          <View style={styles.logoContainer}>
+            <Ionicons name="shield-checkmark" size={50} color="#2563EB" />
+            <Text style={styles.logoLabel}>SmartGate</Text>
+          </View>
+          
+          <View style={styles.brandingCenter}>
+            <Text style={styles.brandName}>SmartGate</Text>
+            <Text style={styles.subtitle}>Security App for Communities</Text>
+          </View>
+          
+          <View style={styles.logoContainer}>
+            <Ionicons name="cube" size={50} color="#F59E0B" />
+            <Text style={styles.logoLabel}>DataDice</Text>
+          </View>
         </View>
 
+        {/* Navigation Buttons */}
         <View style={styles.menuContainer}>
           <Link href="/enroll" asChild>
             <TouchableOpacity style={styles.enrollmentButton}>
@@ -76,14 +89,18 @@ export default function Index() {
             </TouchableOpacity>
           </Link>
 
-          <Link href="/security" asChild>
-            <TouchableOpacity style={styles.menuButton}>
-              <Ionicons name="lock-closed" size={24} color="#1E40AF" />
-              <Text style={styles.menuButtonText}>Admin Panel</Text>
-            </TouchableOpacity>
-          </Link>
+          {/* Only show Admin Panel if user is logged in as Admin */}
+          {userRole === 'Admin' && (
+            <Link href="/security" asChild>
+              <TouchableOpacity style={styles.menuButton}>
+                <Ionicons name="lock-closed" size={24} color="#1E40AF" />
+                <Text style={styles.menuButtonText}>Admin Panel</Text>
+              </TouchableOpacity>
+            </Link>
+          )}
         </View>
 
+        {/* Exit Button */}
         <View style={styles.exitContainer}>
           <TouchableOpacity 
             style={styles.exitButton}
@@ -94,11 +111,14 @@ export default function Index() {
           </TouchableOpacity>
         </View>
 
+        {/* Footer */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>Secure • Private • Fast</Text>
-          <Text style={styles.versionText}>v1.0 | 2025 | DataDice Technologies Pvt. Ltd.</Text>
+          <Text style={styles.versionText}>
+            <Text style={styles.boldText}>v1.0</Text> | <Text style={styles.boldText}>2025</Text> | <Text style={styles.boldText}>DataDice Technologies Pvt. Ltd.</Text>
+          </Text>
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
