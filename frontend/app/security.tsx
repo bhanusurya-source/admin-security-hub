@@ -92,6 +92,27 @@ export default function Security() {
       case 'stats':
         await fetchStats();
         break;
+      case 'logs':
+        await fetchAccessLogs();
+        break;
+    }
+  };
+
+  const fetchAccessLogs = async () => {
+    try {
+      const token = await AsyncStorage.getItem('access_token');
+      const response = await axios.get(`${BACKEND_URL}/api/admin/audit-logs?limit=100`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (response.data.success) {
+        setLogs(response.data.logs);
+      }
+    } catch (error: any) {
+      Alert.alert('Error', 'Failed to fetch access logs');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
   };
 
