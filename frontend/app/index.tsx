@@ -49,7 +49,7 @@ export default function Index() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+      <View style={styles.mainContent}>
         {/* Header with Logos */}
         <View style={styles.headerRow}>
           <View style={styles.logoContainer}>
