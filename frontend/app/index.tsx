@@ -53,18 +53,28 @@ export default function Index() {
         {/* Header with Logos */}
         <View style={styles.headerRow}>
           <View style={styles.logoContainer}>
-            <Ionicons name="shield-checkmark" size={50} color="#2563EB" />
-            <Text style={styles.logoLabel}>SmartGate</Text>
+            <Image 
+              source={{ uri: SMARTGATE_LOGO }} 
+              style={styles.logoImage}
+              resizeMode="contain"
+            />
           </View>
           
           <View style={styles.brandingCenter}>
-            <Text style={styles.brandName}>SmartGate</Text>
+            <Image 
+              source={{ uri: SMARTGATE_BRAND }} 
+              style={styles.brandImage}
+              resizeMode="contain"
+            />
             <Text style={styles.subtitle}>Security App for Communities</Text>
           </View>
           
           <View style={styles.logoContainer}>
-            <Ionicons name="cube" size={50} color="#F59E0B" />
-            <Text style={styles.logoLabel}>DataDice</Text>
+            <Image 
+              source={{ uri: DATADICE_LOGO }} 
+              style={styles.logoImage}
+              resizeMode="contain"
+            />
           </View>
         </View>
 
