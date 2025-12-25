@@ -778,14 +778,14 @@ async def get_all_users(current_user: dict = Depends(get_current_admin),
             "success": True,
             "users": [
                 {
-                    "id": u["id"],
-                    "name": u["name"],
+                    "id": u.get("id", ""),
+                    "name": u.get("name", "Unknown"),
                     "phone": u.get("phone", "N/A"),
                     "email": u.get("email"),
-                    "role": u["role"],
+                    "role": u.get("role", "N/A"),
                     "apartment": u.get("apartment"),
-                    "status": u["status"],
-                    "created_at": u["created_at"]
+                    "status": u.get("status", "unknown"),
+                    "created_at": u.get("created_at", datetime.utcnow())
                 }
                 for u in users
             ],
