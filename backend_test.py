@@ -13,7 +13,7 @@ import hashlib
 import os
 
 # Configuration
-BASE_URL = "https://eduface-attend.preview.emergentagent.com/api"
+BASE_URL = "https://community-security.preview.emergentagent.com/api"
 TIMEOUT = 30
 
 # Test data storage
