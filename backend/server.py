@@ -780,7 +780,7 @@ async def get_all_users(current_user: dict = Depends(get_current_admin),
                 {
                     "id": u["id"],
                     "name": u["name"],
-                    "phone": u["phone"],
+                    "phone": u.get("phone", "N/A"),
                     "email": u.get("email"),
                     "role": u["role"],
                     "apartment": u.get("apartment"),
@@ -794,7 +794,7 @@ async def get_all_users(current_user: dict = Depends(get_current_admin),
     
     except Exception as e:
         logger.error(f"Get users error: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to fetch users")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch users: {str(e)}")
 
 @api_router.get("/admin/devices/pending")
 async def get_pending_devices(current_user: dict = Depends(get_current_admin)):
