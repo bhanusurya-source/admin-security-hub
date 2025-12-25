@@ -19,7 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
-type TabType = 'pending' | 'users' | 'stats';
+type TabType = 'pending' | 'users' | 'stats' | 'logs';
 
 interface User {
   id: string;
