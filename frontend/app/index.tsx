@@ -128,6 +128,42 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 16,
+    marginBottom: 32,
+    paddingHorizontal: 10,
+  },
+  logoContainer: {
+    alignItems: 'center',
+    flex: 0.25,
+  },
+  logoLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  brandingCenter: {
+    alignItems: 'center',
+    flex: 0.5,
+  },
+  brandName: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#1E293B',
+    textAlign: 'center',
+  },
   content: {
     flex: 1,
     padding: 20,
@@ -147,10 +183,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#64748B',
     marginTop: 6,
+    textAlign: 'center',
   },
   menuContainer: {
     gap: 10,
     alignItems: 'center',
+    marginTop: 20,
   },
   enrollmentButton: {
     backgroundColor: '#2563EB',
@@ -228,7 +266,7 @@ const styles = StyleSheet.create({
   footer: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 'auto',
+    marginTop: 20,
     gap: 4,
     paddingBottom: 8,
   },
@@ -240,5 +278,9 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
     fontSize: 12,
     textAlign: 'center',
+  },
+  boldText: {
+    fontWeight: 'bold',
+    color: '#64748B',
   },
 });
