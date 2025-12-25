@@ -143,6 +143,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
+  mainContent: {
+    flex: 1,
+    padding: 20,
+    justifyContent: 'space-between',
+  },
   scrollView: {
     flex: 1,
   },
