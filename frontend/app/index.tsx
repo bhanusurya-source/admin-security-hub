@@ -9,14 +9,14 @@ export default function Index() {
   const router = useRouter();
   const [userRole, setUserRole] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    checkUserRole();
-  }, []);
-
-  const checkUserRole = async () => {
+  const checkUserRole = React.useCallback(async () => {
     const role = await AsyncStorage.getItem('user_role');
     setUserRole(role);
-  };
+  }, []);
+
+  React.useEffect(() => {
+    checkUserRole();
+  }, [checkUserRole]);
 
   const handleExit = () => {
     Alert.alert(
