@@ -10,6 +10,7 @@ import {
   RefreshControl,
   TextInput,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +19,23 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+
+// Platform-specific shadow styles
+const cardShadow = Platform.select({
+  ios: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+  },
+  android: {
+    elevation: 3,
+  },
+  web: {
+    boxShadow: '0 2px 4px rgba(0, 0, 0, 0.05)',
+  },
+  default: {},
+});
 
 type TabType = 'pending' | 'users' | 'stats' | 'logs';
 
