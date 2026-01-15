@@ -51,24 +51,15 @@ export default function Index() {
       <View style={styles.mainContent}>
         {/* Header with Logos */}
         <View style={styles.headerRow}>
-          <View style={styles.logoContainer}>
+          <View style={styles.mainLogoContainer}>
             <Image 
-              source={{ uri: SMARTGATE_LOGO }} 
-              style={styles.logoImage}
+              source={{ uri: COMMUNIDY_LOGO }} 
+              style={styles.mainLogoImage}
               resizeMode="contain"
             />
           </View>
           
-          <View style={styles.brandingCenter}>
-            <Image 
-              source={{ uri: SMARTGATE_BRAND }} 
-              style={styles.brandImage}
-              resizeMode="contain"
-            />
-            <Text style={styles.subtitle}>Security App for Communities</Text>
-          </View>
-          
-          <View style={styles.logoContainer}>
+          <View style={styles.datadiceContainer}>
             <Image 
               source={{ uri: DATADICE_LOGO }} 
               style={styles.logoImage}
