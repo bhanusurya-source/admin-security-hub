@@ -39,7 +39,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 security = HTTPBearer()
 
 # Create the main app
-app = FastAPI(title="SmartGate Security API")
+app = FastAPI(title="CommunIDy Security API")
 api_router = APIRouter(prefix="/api")
 
 # Logging
