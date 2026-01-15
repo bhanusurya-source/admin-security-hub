@@ -9,6 +9,23 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const COMMUNIDY_LOGO = 'https://customer-assets.emergentagent.com/job_0732d7ad-fac7-49c3-91f2-f038f51552d6/artifacts/6z9ei7ef_Logo.JPG';
 const DATADICE_LOGO = 'https://customer-assets.emergentagent.com/job_0732d7ad-fac7-49c3-91f2-f038f51552d6/artifacts/t7hrjrru_DataDice_Logo.png';
 
+// Platform-specific shadow styles
+const shadowStyle = Platform.select({
+  ios: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  android: {
+    elevation: 3,
+  },
+  web: {
+    boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
+  },
+  default: {},
+});
+
 export default function Index() {
   const router = useRouter();
   const [userRole, setUserRole] = React.useState(null);
