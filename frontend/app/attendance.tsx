@@ -7,6 +7,7 @@ import {
   Alert,
   ActivityIndicator,
   Modal,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +16,23 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import axios from 'axios';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+
+// Platform-specific shadow styles
+const cardShadow = Platform.select({
+  ios: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+  },
+  android: {
+    elevation: 4,
+  },
+  web: {
+    boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
+  },
+  default: {},
+});
 
 export default function Attendance() {
   const router = useRouter();
