@@ -313,7 +313,7 @@ def generate_otp() -> str:
 
 @api_router.get("/")
 async def root():
-    return {"message": "SmartGate Security API", "version": "1.0.0"}
+    return {"message": "CommunIDy Security API", "version": "1.0.0"}
 
 # ==================== ENROLLMENT ====================
 
