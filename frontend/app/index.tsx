@@ -150,8 +150,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 16,
-    marginBottom: 32,
+    marginBottom: 24,
     paddingHorizontal: 10,
+  },
+  mainLogoContainer: {
+    flex: 0.75,
+    alignItems: 'flex-start',
+  },
+  mainLogoImage: {
+    width: 200,
+    height: 80,
+  },
+  datadiceContainer: {
+    flex: 0.25,
+    alignItems: 'flex-end',
   },
   logoContainer: {
     alignItems: 'center',
