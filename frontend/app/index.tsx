@@ -146,7 +146,7 @@ export default function Index() {
         <View style={styles.footer}>
           <Text style={styles.footerText}>Secure • Private • Fast</Text>
           <Text style={styles.versionText}>
-            <Text style={styles.boldText}>v1.0</Text> | <Text style={styles.boldText}>2026</Text> | <Text style={styles.boldText}>DataDice Technologies Pvt. Ltd.</Text>
+            <Text style={styles.boldText}>v2.0</Text> | <Text style={styles.boldText}>2026</Text> | <Text style={styles.boldText}>DataDice Technologies Pvt. Ltd.</Text>
           </Text>
         </View>
       </View>
