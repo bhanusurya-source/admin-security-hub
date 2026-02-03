@@ -69,15 +69,23 @@ export default function Index() {
       <View style={styles.mainContent}>
         {/* Header with Logos */}
         <View style={styles.headerRow}>
-          <View style={styles.mainLogoContainer}>
+          <View style={styles.logoContainer}>
             <Image 
               source={{ uri: COMMUNIDY_LOGO }} 
-              style={styles.mainLogoImage}
+              style={styles.logoImage}
               resizeMode="contain"
             />
           </View>
           
-          <View style={styles.datadiceContainer}>
+          <View style={styles.taglineContainer}>
+            <Image 
+              source={{ uri: COMMUNIDY_TAGLINE }} 
+              style={styles.taglineImage}
+              resizeMode="contain"
+            />
+          </View>
+          
+          <View style={styles.logoContainer}>
             <Image 
               source={{ uri: DATADICE_LOGO }} 
               style={styles.logoImage}
