@@ -179,25 +179,21 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     paddingHorizontal: 10,
   },
-  mainLogoContainer: {
-    flex: 0.75,
-    alignItems: 'flex-start',
-  },
-  mainLogoImage: {
-    width: 200,
-    height: 80,
-  },
-  datadiceContainer: {
-    flex: 0.25,
-    alignItems: 'flex-end',
-  },
   logoContainer: {
     alignItems: 'center',
     flex: 0.25,
   },
   logoImage: {
-    width: 60,
-    height: 60,
+    width: 70,
+    height: 70,
+  },
+  taglineContainer: {
+    flex: 0.5,
+    alignItems: 'center',
+  },
+  taglineImage: {
+    width: 160,
+    height: 50,
   },
   logoLabel: {
     fontSize: 12,
