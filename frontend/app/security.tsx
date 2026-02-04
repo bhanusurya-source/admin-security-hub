@@ -477,6 +477,73 @@ export default function Security() {
     );
   };
 
+  const renderLogs = () => {
+    const formatDate = (dateString: string) => {
+      const date = new Date(dateString);
+      return date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    };
+
+    const getActionIcon = (action: string) => {
+      switch (action?.toLowerCase()) {
+        case 'login_success':
+        case 'face_login':
+          return { name: 'checkmark-circle', color: '#10B981' };
+        case 'login_failed':
+        case 'face_login_failed':
+          return { name: 'close-circle', color: '#EF4444' };
+        case 'otp_login':
+          return { name: 'keypad', color: '#3B82F6' };
+        case 'enrollment':
+          return { name: 'person-add', color: '#8B5CF6' };
+        case 'approval':
+          return { name: 'checkmark-done', color: '#10B981' };
+        default:
+          return { name: 'ellipse', color: '#64748B' };
+      }
+    };
+
+    return (
+      <FlatList
+        data={logs}
+        keyExtractor={(item, index) => item.id || index.toString()}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+        renderItem={({ item }) => {
+          const icon = getActionIcon(item.action);
+          return (
+            <View style={styles.logCard}>
+              <View style={styles.logIconContainer}>
+                <Ionicons name={icon.name as any} size={24} color={icon.color} />
+              </View>
+              <View style={styles.logContent}>
+                <Text style={styles.logAction}>{item.action?.replace(/_/g, ' ')}</Text>
+                <Text style={styles.logUser}>{item.user_name || item.user_id || 'Unknown'}</Text>
+                <Text style={styles.logTime}>{formatDate(item.timestamp || item.created_at)}</Text>
+                {item.details && (
+                  <Text style={styles.logDetails}>{item.details}</Text>
+                )}
+              </View>
+            </View>
+          );
+        }}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Ionicons name="document-text-outline" size={80} color="#CBD5E1" />
+            <Text style={styles.emptyText}>No access logs found</Text>
+          </View>
+        }
+      />
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
