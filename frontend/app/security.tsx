@@ -123,6 +123,28 @@ export default function Security() {
       case 'logs':
         await fetchAccessLogs();
         break;
+      case 'activity':
+        await fetchActivityLogs();
+        break;
+    }
+  };
+
+  const fetchActivityLogs = async () => {
+    try {
+      const token = await AsyncStorage.getItem('access_token');
+      const response = await axios.get(`${BACKEND_URL}/api/admin/activity-logs?limit=100`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (response.data.success) {
+        setActivityLogs(response.data.logs);
+      }
+    } catch (error: any) {
+      // If API doesn't exist yet, show empty state
+      setActivityLogs([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
   };
 
