@@ -543,6 +543,24 @@ export default function Security() {
               Stats
             </Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'logs' && styles.tabActive]}
+            onPress={() => {
+              setActiveTab('logs');
+              setLoading(true);
+              fetchAccessLogs();
+            }}
+          >
+            <Ionicons
+              name="document-text"
+              size={20}
+              color={activeTab === 'logs' ? '#2563EB' : '#64748B'}
+            />
+            <Text style={[styles.tabText, activeTab === 'logs' && styles.tabTextActive]}>
+              Logs
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {activeTab === 'users' && (
