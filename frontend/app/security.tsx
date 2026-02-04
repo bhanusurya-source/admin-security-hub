@@ -910,4 +910,46 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
     marginTop: 16,
   },
+  logCard: {
+    flexDirection: 'row',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 10,
+    ...cardShadow,
+  },
+  logIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F1F5F9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  logContent: {
+    flex: 1,
+  },
+  logAction: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1E293B',
+    textTransform: 'capitalize',
+  },
+  logUser: {
+    fontSize: 13,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  logTime: {
+    fontSize: 12,
+    color: '#94A3B8',
+    marginTop: 4,
+  },
+  logDetails: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 4,
+    fontStyle: 'italic',
+  },
 });
