@@ -37,7 +37,7 @@ const cardShadow = Platform.select({
   default: {},
 });
 
-type TabType = 'pending' | 'users' | 'stats' | 'logs';
+type TabType = 'pending' | 'users' | 'stats' | 'logs' | 'activity';
 
 interface User {
   id: string;
@@ -56,6 +56,15 @@ interface PendingUser extends User {
   device_platform: string | null;
 }
 
+interface ActivityLog {
+  id: string;
+  admin_name: string;
+  action_type: string;
+  target_user: string;
+  timestamp: string;
+  reason: string | null;
+}
+
 export default function Security() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -67,6 +76,7 @@ export default function Security() {
   const [searchQuery, setSearchQuery] = useState('');
   const [stats, setStats] = useState<any>(null);
   const [logs, setLogs] = useState<any[]>([]);
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [userRole, setUserRole] = useState<string | null>(null);
 
   useEffect(() => {
