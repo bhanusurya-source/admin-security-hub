@@ -648,6 +648,8 @@ export default function Security() {
           </View>
         ) : activeTab === 'stats' ? (
           renderStats()
+        ) : activeTab === 'logs' ? (
+          renderLogs()
         ) : (
           <FlatList
             data={activeTab === 'pending' ? pendingUsers : filteredUsers}
