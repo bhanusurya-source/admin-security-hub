@@ -862,6 +862,40 @@ async def get_audit_logs(current_user: dict = Depends(get_current_admin),
         logger.error(f"Get audit logs error: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to fetch audit logs")
 
+@api_router.get("/admin/activity-logs")
+async def get_activity_logs(current_user: dict = Depends(get_current_admin),
+                           limit: int = 100,
+                           action_type: Optional[str] = None):
+    """Get admin activity logs for transparency and accountability"""
+    try:
+        query = {}
+        if action_type:
+            query["action_type"] = action_type
+        
+        logs = await db.admin_activity.find(query).sort("timestamp", -1).limit(limit).to_list(limit)
+        
+        return {
+            "success": True,
+            "logs": [
+                {
+                    "id": log.get("id", str(log.get("_id", ""))),
+                    "admin_name": log.get("admin_name", "Admin"),
+                    "admin_id": log.get("admin_id"),
+                    "action_type": log.get("action_type"),
+                    "target_user": log.get("target_user"),
+                    "target_user_id": log.get("target_user_id"),
+                    "timestamp": log.get("timestamp"),
+                    "reason": log.get("reason")
+                }
+                for log in logs
+            ],
+            "count": len(logs)
+        }
+    
+    except Exception as e:
+        logger.error(f"Get activity logs error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch activity logs")
+
 @api_router.get("/admin/stats")
 async def get_admin_stats(current_user: dict = Depends(get_current_admin)):
     """Get dashboard statistics"""
