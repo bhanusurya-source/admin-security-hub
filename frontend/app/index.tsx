@@ -30,6 +30,7 @@ const shadowStyle = Platform.select({
 export default function Index() {
   const router = useRouter();
   const [userRole, setUserRole] = React.useState(null);
+  const [showMvpGuide, setShowMvpGuide] = useState(false);
 
   const checkUserRole = React.useCallback(async () => {
     const role = await AsyncStorage.getItem('user_role');
