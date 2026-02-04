@@ -660,6 +660,24 @@ export default function Security() {
               Logs
             </Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'activity' && styles.tabActive]}
+            onPress={() => {
+              setActiveTab('activity');
+              setLoading(true);
+              fetchActivityLogs();
+            }}
+          >
+            <Ionicons
+              name="clipboard"
+              size={20}
+              color={activeTab === 'activity' ? '#2563EB' : '#64748B'}
+            />
+            <Text style={[styles.tabText, activeTab === 'activity' && styles.tabTextActive]}>
+              Activity
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {activeTab === 'users' && (
