@@ -167,6 +167,13 @@ export default function Index() {
             </TouchableOpacity>
           </Link>
 
+          <Link href="/feedback" asChild>
+            <TouchableOpacity style={styles.feedbackButton}>
+              <Ionicons name="chatbubble-ellipses" size={24} color="#7C3AED" />
+              <Text style={styles.feedbackButtonText}>Feedback</Text>
+            </TouchableOpacity>
+          </Link>
+
           {/* Only show Admin Panel if user is logged in as Admin */}
           {userRole === 'Admin' && (
             <Link href="/security" asChild>
