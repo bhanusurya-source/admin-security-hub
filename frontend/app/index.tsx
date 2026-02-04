@@ -95,6 +95,52 @@ export default function Index() {
           </View>
         </View>
 
+        {/* MVP Guide Card */}
+        <TouchableOpacity 
+          style={styles.mvpGuideCard}
+          onPress={() => setShowMvpGuide(!showMvpGuide)}
+          activeOpacity={0.8}
+        >
+          <View style={styles.mvpGuideHeader}>
+            <View style={styles.mvpGuideHeaderLeft}>
+              <Ionicons name="information-circle" size={22} color="#1E40AF" />
+              <Text style={styles.mvpGuideTitle}>MVP Guide</Text>
+            </View>
+            <Ionicons 
+              name={showMvpGuide ? "chevron-up" : "chevron-down"} 
+              size={20} 
+              color="#1E40AF" 
+            />
+          </View>
+          
+          {showMvpGuide && (
+            <View style={styles.mvpGuideContent}>
+              <Text style={styles.mvpSectionTitle}>Key Features</Text>
+              <Text style={styles.mvpText}>• Facial Recognition–based secure login</Text>
+              <Text style={styles.mvpText}>• Admin-approved user enrolment</Text>
+              <Text style={styles.mvpText}>• Personal User Dashboard</Text>
+              
+              <Text style={styles.mvpSectionTitle}>How to Test</Text>
+              <Text style={styles.mvpText}>1. Enroll with your facial image</Text>
+              <Text style={styles.mvpText}>2. Wait for Admin approval</Text>
+              <Text style={styles.mvpText}>3. Login via Face authentication</Text>
+              <Text style={styles.mvpText}>4. View profile in User Dashboard</Text>
+              
+              <Text style={styles.mvpSectionTitle}>Focus Areas</Text>
+              <Text style={styles.mvpText}>• Gated Communities / Apartments</Text>
+              <Text style={styles.mvpText}>• Educational Institutions</Text>
+              <Text style={styles.mvpText}>• Offices & Co-working Spaces</Text>
+              
+              <View style={styles.mvpNote}>
+                <Ionicons name="alert-circle" size={14} color="#92400E" />
+                <Text style={styles.mvpNoteText}>
+                  This is MVP version. Your feedback shapes the final product!
+                </Text>
+              </View>
+            </View>
+          )}
+        </TouchableOpacity>
+
         {/* Navigation Buttons */}
         <View style={styles.menuContainer}>
           <Link href="/enroll" asChild>
