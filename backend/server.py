@@ -872,24 +872,32 @@ async def get_activity_logs(current_user: dict = Depends(get_current_admin),
         if action_type:
             query["action_type"] = action_type
         
-        logs = await db.admin_activity.find(query).sort("timestamp", -1).limit(limit).to_list(limit)
+        logs = await db.admin_actions.find(query).sort("timestamp", -1).limit(limit).to_list(limit)
+        
+        # Enrich logs with target user names
+        enriched_logs = []
+        for log in logs:
+            target_user_name = "Unknown"
+            if log.get("target_id"):
+                user = await db.users.find_one({"id": log.get("target_id")})
+                if user:
+                    target_user_name = user.get("name", "Unknown")
+            
+            enriched_logs.append({
+                "id": log.get("id", str(log.get("_id", ""))),
+                "admin_name": log.get("admin_name", "Admin"),
+                "admin_id": log.get("admin_id"),
+                "action_type": log.get("action_type"),
+                "target_user": target_user_name,
+                "target_user_id": log.get("target_id"),
+                "timestamp": log.get("timestamp"),
+                "reason": log.get("details", {}).get("notes") if log.get("details") else None
+            })
         
         return {
             "success": True,
-            "logs": [
-                {
-                    "id": log.get("id", str(log.get("_id", ""))),
-                    "admin_name": log.get("admin_name", "Admin"),
-                    "admin_id": log.get("admin_id"),
-                    "action_type": log.get("action_type"),
-                    "target_user": log.get("target_user"),
-                    "target_user_id": log.get("target_user_id"),
-                    "timestamp": log.get("timestamp"),
-                    "reason": log.get("reason")
-                }
-                for log in logs
-            ],
-            "count": len(logs)
+            "logs": enriched_logs,
+            "count": len(enriched_logs)
         }
     
     except Exception as e:
