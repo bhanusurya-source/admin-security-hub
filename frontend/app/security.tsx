@@ -576,6 +576,98 @@ export default function Security() {
     );
   };
 
+  const renderActivityLogs = () => {
+    const formatDate = (dateString: string) => {
+      const date = new Date(dateString);
+      return date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    };
+
+    const getActionIcon = (action: string) => {
+      switch (action?.toLowerCase()) {
+        case 'approve':
+        case 'approved':
+          return { name: 'checkmark-circle', color: '#10B981' };
+        case 'reject':
+        case 'rejected':
+          return { name: 'close-circle', color: '#EF4444' };
+        case 'device_approval':
+        case 'device_approved':
+          return { name: 'phone-portrait', color: '#3B82F6' };
+        default:
+          return { name: 'create', color: '#64748B' };
+      }
+    };
+
+    const getActionLabel = (action: string) => {
+      switch (action?.toLowerCase()) {
+        case 'approve':
+        case 'approved':
+          return 'User Approved';
+        case 'reject':
+        case 'rejected':
+          return 'User Rejected';
+        case 'device_approval':
+        case 'device_approved':
+          return 'Device Approved';
+        default:
+          return action?.replace(/_/g, ' ') || 'Unknown Action';
+      }
+    };
+
+    return (
+      <FlatList
+        data={activityLogs}
+        keyExtractor={(item, index) => item.id || index.toString()}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+        renderItem={({ item }) => {
+          const icon = getActionIcon(item.action_type);
+          return (
+            <View style={styles.activityCard}>
+              <View style={styles.activityIconContainer}>
+                <Ionicons name={icon.name as any} size={24} color={icon.color} />
+              </View>
+              <View style={styles.activityContent}>
+                <Text style={styles.activityAction}>{getActionLabel(item.action_type)}</Text>
+                <View style={styles.activityRow}>
+                  <Ionicons name="person" size={14} color="#64748B" />
+                  <Text style={styles.activityTarget}>Target: {item.target_user || 'N/A'}</Text>
+                </View>
+                <View style={styles.activityRow}>
+                  <Ionicons name="shield" size={14} color="#64748B" />
+                  <Text style={styles.activityAdmin}>By: {item.admin_name || 'Admin'}</Text>
+                </View>
+                <Text style={styles.activityTime}>{formatDate(item.timestamp)}</Text>
+                {item.reason && (
+                  <View style={styles.activityReasonContainer}>
+                    <Text style={styles.activityReasonLabel}>Reason:</Text>
+                    <Text style={styles.activityReason}>{item.reason}</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          );
+        }}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Ionicons name="clipboard-outline" size={80} color="#CBD5E1" />
+            <Text style={styles.emptyText}>No admin activity logs</Text>
+            <Text style={styles.emptySubtext}>Activity will appear when admins approve, reject, or manage users</Text>
+          </View>
+        }
+      />
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
