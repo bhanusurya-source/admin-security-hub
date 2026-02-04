@@ -397,6 +397,23 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: 'bold',
   },
+  feedbackButton: {
+    backgroundColor: '#EDE9FE',
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    width: '80%',
+    ...shadowStyle,
+  },
+  feedbackButtonText: {
+    color: '#7C3AED',
+    fontSize: 17,
+    fontWeight: 'bold',
+  },
   exitContainer: {
     alignItems: 'center',
     marginTop: 20,
