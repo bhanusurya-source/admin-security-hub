@@ -315,6 +315,70 @@ def generate_otp() -> str:
 async def root():
     return {"message": "CommunIDy Security API", "version": "1.0.0"}
 
+# ==================== FEEDBACK ====================
+
+@api_router.post("/feedback")
+async def submit_feedback(request: dict = Body(...)):
+    """Submit user feedback for MVP testing"""
+    try:
+        feedback_data = {
+            "id": str(uuid.uuid4()),
+            "user_id": request.get("user_id"),
+            "overall_experience": request.get("overall_experience"),
+            "frt_experience": request.get("frt_experience"),
+            "otp_reasons": request.get("otp_reasons", []),
+            "ease_of_use": request.get("ease_of_use"),
+            "trust_level": request.get("trust_level"),
+            "open_feedback": request.get("open_feedback"),
+            "has_technical_issue": request.get("has_technical_issue", False),
+            "issue_type": request.get("issue_type"),
+            "submitted_at": request.get("submitted_at", datetime.utcnow().isoformat()),
+            "created_at": datetime.utcnow()
+        }
+        
+        await db.feedback.insert_one(feedback_data)
+        
+        return {
+            "success": True,
+            "message": "Feedback submitted successfully",
+            "feedback_id": feedback_data["id"]
+        }
+    
+    except Exception as e:
+        logger.error(f"Submit feedback error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to submit feedback")
+
+@api_router.get("/admin/feedback")
+async def get_all_feedback(current_user: dict = Depends(get_current_admin), limit: int = 100):
+    """Get all submitted feedback (admin only)"""
+    try:
+        feedback_list = await db.feedback.find().sort("created_at", -1).limit(limit).to_list(limit)
+        
+        return {
+            "success": True,
+            "feedback": [
+                {
+                    "id": f.get("id"),
+                    "user_id": f.get("user_id"),
+                    "overall_experience": f.get("overall_experience"),
+                    "frt_experience": f.get("frt_experience"),
+                    "otp_reasons": f.get("otp_reasons", []),
+                    "ease_of_use": f.get("ease_of_use"),
+                    "trust_level": f.get("trust_level"),
+                    "open_feedback": f.get("open_feedback"),
+                    "has_technical_issue": f.get("has_technical_issue"),
+                    "issue_type": f.get("issue_type"),
+                    "submitted_at": f.get("submitted_at"),
+                }
+                for f in feedback_list
+            ],
+            "count": len(feedback_list)
+        }
+    
+    except Exception as e:
+        logger.error(f"Get feedback error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch feedback")
+
 # ==================== ENROLLMENT ====================
 
 @api_router.post("/auth/enroll")
