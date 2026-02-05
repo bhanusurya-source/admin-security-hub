@@ -37,7 +37,7 @@ const cardShadow = Platform.select({
   default: {},
 });
 
-type TabType = 'pending' | 'users' | 'stats' | 'logs' | 'activity';
+type TabType = 'pending' | 'users' | 'stats' | 'logs' | 'activity' | 'feedback';
 
 interface User {
   id: string;
@@ -65,6 +65,33 @@ interface ActivityLog {
   reason: string | null;
 }
 
+interface FeedbackItem {
+  id: string;
+  user_id: string | null;
+  overall_experience: string;
+  frt_experience: string;
+  otp_reasons: string[];
+  ease_of_use: number;
+  trust_level: string;
+  open_feedback: string;
+  has_technical_issue: boolean;
+  issue_type: string | null;
+  submitted_at: string;
+}
+
+interface FeedbackAnalysis {
+  total_submissions: number;
+  overall_experience_breakdown: { [key: string]: number };
+  frt_experience_breakdown: { [key: string]: number };
+  otp_reasons_breakdown: { [key: string]: number };
+  trust_level_breakdown: { [key: string]: number };
+  avg_ease_of_use: number;
+  frt_success_rate: number;
+  otp_fallback_rate: number;
+  comfort_rate: number;
+  feedback_list: FeedbackItem[];
+}
+
 export default function Security() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -77,6 +104,7 @@ export default function Security() {
   const [stats, setStats] = useState<any>(null);
   const [logs, setLogs] = useState<any[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+  const [feedbackAnalysis, setFeedbackAnalysis] = useState<FeedbackAnalysis | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
 
   useEffect(() => {
