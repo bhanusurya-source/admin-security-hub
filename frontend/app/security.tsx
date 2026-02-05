@@ -667,7 +667,7 @@ export default function Security() {
                   <Text style={styles.logDetails}>Reason: {item.reason}</Text>
                 )}
                 {item.confidence && (
-                  <Text style={styles.logConfidence}>Confidence: {(item.confidence * 100).toFixed(1)}%</Text>
+                  <Text style={styles.logConfidence}>Confidence: {item.confidence.toFixed(1)}%</Text>
                 )}
               </View>
             </View>
