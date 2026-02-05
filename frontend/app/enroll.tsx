@@ -34,8 +34,11 @@ const ROLES = [
 ];
 
 const COUNTRY_CODES = [
-  { label: 'India (+91)', value: '+91' },
-  { label: 'USA (+1)', value: '+1' },
+  { label: '🇮🇳 India (+91)', value: '+91' },
+  { label: '🇨🇦 Canada (+1)', value: '+1' },
+  { label: '🇸🇬 Singapore (+65)', value: '+65' },
+  { label: '🇦🇪 UAE/Dubai (+971)', value: '+971' },
+  { label: '🇬🇧 United Kingdom (+44)', value: '+44' },
 ];
 
 export default function Enroll() {
