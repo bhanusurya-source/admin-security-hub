@@ -251,7 +251,7 @@ export default function Enroll() {
 
           <View style={styles.form}>
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Full Name *</Text>
+              <Text style={styles.label}>Full Name (as per Government ID) *</Text>
               <TextInput
                 style={[styles.input, errors.name && styles.inputError]}
                 placeholder="Enter full name (alphabets only)"
