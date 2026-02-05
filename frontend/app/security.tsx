@@ -1105,6 +1105,8 @@ export default function Security() {
           renderLogs()
         ) : activeTab === 'activity' ? (
           renderActivityLogs()
+        ) : activeTab === 'feedback' ? (
+          renderFeedbackAnalysis()
         ) : (
           <FlatList
             data={activeTab === 'pending' ? pendingUsers : filteredUsers}
