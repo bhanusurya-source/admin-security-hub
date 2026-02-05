@@ -168,7 +168,9 @@ export default function Enroll() {
 
     try {
       const deviceInfo = await getDeviceInfo();
-      const fullPhone = `${formData.countryCode}${formData.mobile}`;
+      // Extract just the country code (e.g., '+1' from '+1-US')
+      const countryCode = formData.countryCode.split('-')[0];
+      const fullPhone = `${countryCode}${formData.mobile}`;
 
       const response = await axios.post(`${BACKEND_URL}/api/auth/enroll`, {
         name: formData.name,
