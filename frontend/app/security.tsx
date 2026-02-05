@@ -775,7 +775,8 @@ export default function Security() {
           <Text style={styles.title}>Admin Panel</Text>
         </View>
 
-        <View style={styles.tabs}>
+        {/* Tab Row 1 */}
+        <View style={styles.tabRow}>
           <TouchableOpacity
             style={[styles.tab, activeTab === 'pending' && styles.tabActive]}
             onPress={() => {
@@ -786,7 +787,7 @@ export default function Security() {
           >
             <Ionicons
               name="time"
-              size={20}
+              size={18}
               color={activeTab === 'pending' ? '#2563EB' : '#64748B'}
             />
             <Text
@@ -806,11 +807,11 @@ export default function Security() {
           >
             <Ionicons
               name="people"
-              size={20}
+              size={18}
               color={activeTab === 'users' ? '#2563EB' : '#64748B'}
             />
             <Text style={[styles.tabText, activeTab === 'users' && styles.tabTextActive]}>
-              All Users
+              Users
             </Text>
           </TouchableOpacity>
 
@@ -824,14 +825,17 @@ export default function Security() {
           >
             <Ionicons
               name="stats-chart"
-              size={20}
+              size={18}
               color={activeTab === 'stats' ? '#2563EB' : '#64748B'}
             />
             <Text style={[styles.tabText, activeTab === 'stats' && styles.tabTextActive]}>
               Stats
             </Text>
           </TouchableOpacity>
+        </View>
 
+        {/* Tab Row 2 */}
+        <View style={styles.tabRow}>
           <TouchableOpacity
             style={[styles.tab, activeTab === 'logs' && styles.tabActive]}
             onPress={() => {
@@ -842,7 +846,7 @@ export default function Security() {
           >
             <Ionicons
               name="document-text"
-              size={20}
+              size={18}
               color={activeTab === 'logs' ? '#2563EB' : '#64748B'}
             />
             <Text style={[styles.tabText, activeTab === 'logs' && styles.tabTextActive]}>
@@ -860,11 +864,29 @@ export default function Security() {
           >
             <Ionicons
               name="clipboard"
-              size={20}
+              size={18}
               color={activeTab === 'activity' ? '#2563EB' : '#64748B'}
             />
             <Text style={[styles.tabText, activeTab === 'activity' && styles.tabTextActive]}>
               Activity
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'feedback' && styles.tabActive]}
+            onPress={() => {
+              setActiveTab('feedback');
+              setLoading(true);
+              fetchFeedbackAnalysis();
+            }}
+          >
+            <Ionicons
+              name="analytics"
+              size={18}
+              color={activeTab === 'feedback' ? '#2563EB' : '#64748B'}
+            />
+            <Text style={[styles.tabText, activeTab === 'feedback' && styles.tabTextActive]}>
+              Feedback
             </Text>
           </TouchableOpacity>
         </View>
