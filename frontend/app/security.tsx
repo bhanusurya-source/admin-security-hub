@@ -683,10 +683,6 @@ export default function Security() {
       />
     );
   };
-        }
-      />
-    );
-  };
 
   const renderActivityLogs = () => {
     const formatDate = (dateString: string) => {
