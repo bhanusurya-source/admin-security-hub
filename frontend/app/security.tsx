@@ -608,6 +608,7 @@ export default function Security() {
 
   const renderLogs = () => {
     const formatDate = (dateString: string) => {
+      if (!dateString) return 'Unknown time';
       const date = new Date(dateString);
       return date.toLocaleDateString('en-US', {
         month: 'short',
@@ -617,23 +618,27 @@ export default function Security() {
       });
     };
 
-    const getActionIcon = (action: string) => {
-      switch (action?.toLowerCase()) {
-        case 'login_success':
-        case 'face_login':
-          return { name: 'checkmark-circle', color: '#10B981' };
-        case 'login_failed':
-        case 'face_login_failed':
-          return { name: 'close-circle', color: '#EF4444' };
-        case 'otp_login':
-          return { name: 'keypad', color: '#3B82F6' };
-        case 'enrollment':
-          return { name: 'person-add', color: '#8B5CF6' };
-        case 'approval':
-          return { name: 'checkmark-done', color: '#10B981' };
-        default:
-          return { name: 'ellipse', color: '#64748B' };
+    const getMethodIcon = (method: string, result: string) => {
+      if (result === 'success') {
+        switch (method?.toLowerCase()) {
+          case 'face':
+          case 'frt':
+            return { name: 'scan', color: '#10B981' };
+          case 'otp':
+            return { name: 'keypad', color: '#3B82F6' };
+          default:
+            return { name: 'checkmark-circle', color: '#10B981' };
+        }
+      } else {
+        return { name: 'close-circle', color: '#EF4444' };
       }
+    };
+
+    const getMethodLabel = (method: string, result: string) => {
+      const methodName = method === 'face' || method === 'frt' ? 'Face Recognition' : 
+                        method === 'otp' ? 'OTP' : method || 'Unknown';
+      const resultLabel = result === 'success' ? 'Success' : 'Failed';
+      return `${methodName} Login - ${resultLabel}`;
     };
 
     return (
@@ -646,18 +651,23 @@ export default function Security() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         renderItem={({ item }) => {
-          const icon = getActionIcon(item.action);
+          const icon = getMethodIcon(item.method, item.result);
           return (
             <View style={styles.logCard}>
-              <View style={styles.logIconContainer}>
+              <View style={[styles.logIconContainer, { backgroundColor: item.result === 'success' ? '#D1FAE5' : '#FEE2E2' }]}>
                 <Ionicons name={icon.name as any} size={24} color={icon.color} />
               </View>
               <View style={styles.logContent}>
-                <Text style={styles.logAction}>{item.action?.replace(/_/g, ' ')}</Text>
-                <Text style={styles.logUser}>{item.user_name || item.user_id || 'Unknown'}</Text>
-                <Text style={styles.logTime}>{formatDate(item.timestamp || item.created_at)}</Text>
-                {item.details && (
-                  <Text style={styles.logDetails}>{item.details}</Text>
+                <Text style={styles.logAction}>{getMethodLabel(item.method, item.result)}</Text>
+                <Text style={styles.logUser}>
+                  {item.phone ? `Phone: ${item.phone}` : item.user_id ? `User: ${item.user_id.substring(0, 8)}...` : 'Unknown User'}
+                </Text>
+                <Text style={styles.logTime}>{formatDate(item.timestamp)}</Text>
+                {item.reason && (
+                  <Text style={styles.logDetails}>Reason: {item.reason}</Text>
+                )}
+                {item.confidence && (
+                  <Text style={styles.logConfidence}>Confidence: {(item.confidence * 100).toFixed(1)}%</Text>
                 )}
               </View>
             </View>
@@ -667,7 +677,12 @@ export default function Security() {
           <View style={styles.emptyContainer}>
             <Ionicons name="document-text-outline" size={80} color="#CBD5E1" />
             <Text style={styles.emptyText}>No access logs found</Text>
+            <Text style={styles.emptySubtext}>Login attempts will appear here</Text>
           </View>
+        }
+      />
+    );
+  };
         }
       />
     );
