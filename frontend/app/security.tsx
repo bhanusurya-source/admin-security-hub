@@ -765,6 +765,198 @@ export default function Security() {
     );
   };
 
+  const renderFeedbackAnalysis = () => {
+    if (!feedbackAnalysis) {
+      return (
+        <View style={styles.emptyContainer}>
+          <Ionicons name="analytics-outline" size={80} color="#CBD5E1" />
+          <Text style={styles.emptyText}>No feedback data yet</Text>
+          <Text style={styles.emptySubtext}>Feedback will appear when users submit their responses</Text>
+        </View>
+      );
+    }
+
+    const experienceLabels: { [key: string]: string } = {
+      very_good: '⭐ Very Good',
+      good: '🙂 Good',
+      average: '😐 Average',
+      poor: '⚠️ Poor',
+    };
+
+    const frtLabels: { [key: string]: string } = {
+      smooth: 'Worked smoothly',
+      slow: 'Worked slowly',
+      failed_otp: 'Failed → OTP used',
+      failed_completely: 'Failed completely',
+    };
+
+    const trustLabels: { [key: string]: string } = {
+      very_comfortable: 'Very comfortable',
+      somewhat_comfortable: 'Somewhat comfortable',
+      not_comfortable: 'Not comfortable',
+      prefer_otp: 'Prefer OTP only',
+    };
+
+    const otpLabels: { [key: string]: string } = {
+      face_not_detected: 'Face not detected',
+      poor_lighting: 'Poor lighting',
+      camera_issue: 'Camera issue',
+      app_error: 'App error',
+      not_comfortable: 'User preference',
+      other: 'Other',
+    };
+
+    return (
+      <ScrollView 
+        style={styles.statsScrollView}
+        contentContainerStyle={styles.statsContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        {/* High-Level Metrics */}
+        <Text style={styles.feedbackSectionTitle}>High-Level Metrics</Text>
+        <View style={styles.metricsGrid}>
+          <View style={[styles.metricCard, { backgroundColor: '#EFF6FF' }]}>
+            <Text style={styles.metricValue}>{feedbackAnalysis.total_submissions}</Text>
+            <Text style={styles.metricLabel}>Total Submissions</Text>
+          </View>
+          <View style={[styles.metricCard, { backgroundColor: '#F0FDF4' }]}>
+            <Text style={styles.metricValue}>{feedbackAnalysis.frt_success_rate.toFixed(0)}%</Text>
+            <Text style={styles.metricLabel}>FRT Success Rate</Text>
+          </View>
+          <View style={[styles.metricCard, { backgroundColor: '#FEF3C7' }]}>
+            <Text style={styles.metricValue}>{feedbackAnalysis.otp_fallback_rate.toFixed(0)}%</Text>
+            <Text style={styles.metricLabel}>OTP Fallback</Text>
+          </View>
+          <View style={[styles.metricCard, { backgroundColor: '#F5F3FF' }]}>
+            <Text style={styles.metricValue}>{feedbackAnalysis.comfort_rate.toFixed(0)}%</Text>
+            <Text style={styles.metricLabel}>Comfort with FRT</Text>
+          </View>
+        </View>
+
+        {/* Ease of Use Score */}
+        <View style={styles.easeCard}>
+          <Text style={styles.easeLabel}>Avg. Ease of Use</Text>
+          <View style={styles.easeRow}>
+            {[1, 2, 3, 4, 5].map(n => (
+              <View 
+                key={n} 
+                style={[
+                  styles.easeCircle, 
+                  n <= Math.round(feedbackAnalysis.avg_ease_of_use) && styles.easeCircleFilled
+                ]}
+              >
+                <Text style={[
+                  styles.easeNumber,
+                  n <= Math.round(feedbackAnalysis.avg_ease_of_use) && styles.easeNumberFilled
+                ]}>{n}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={styles.easeScore}>{feedbackAnalysis.avg_ease_of_use.toFixed(1)} / 5</Text>
+        </View>
+
+        {/* Overall Experience Breakdown */}
+        <Text style={styles.feedbackSectionTitle}>Overall Experience</Text>
+        <View style={styles.breakdownCard}>
+          {Object.entries(feedbackAnalysis.overall_experience_breakdown).map(([key, count]) => (
+            <View key={key} style={styles.breakdownRow}>
+              <Text style={styles.breakdownLabel}>{experienceLabels[key] || key}</Text>
+              <View style={styles.breakdownBarContainer}>
+                <View 
+                  style={[
+                    styles.breakdownBar, 
+                    { width: `${(count / feedbackAnalysis.total_submissions) * 100}%` }
+                  ]} 
+                />
+              </View>
+              <Text style={styles.breakdownCount}>{count}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* FRT Experience Breakdown */}
+        <Text style={styles.feedbackSectionTitle}>Face Recognition Performance</Text>
+        <View style={styles.breakdownCard}>
+          {Object.entries(feedbackAnalysis.frt_experience_breakdown).map(([key, count]) => (
+            <View key={key} style={styles.breakdownRow}>
+              <Text style={styles.breakdownLabel}>{frtLabels[key] || key}</Text>
+              <View style={styles.breakdownBarContainer}>
+                <View 
+                  style={[
+                    styles.breakdownBar,
+                    { 
+                      width: `${(count / feedbackAnalysis.total_submissions) * 100}%`,
+                      backgroundColor: key === 'smooth' ? '#10B981' : key === 'slow' ? '#F59E0B' : '#EF4444'
+                    }
+                  ]} 
+                />
+              </View>
+              <Text style={styles.breakdownCount}>{count}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Trust Level Breakdown */}
+        <Text style={styles.feedbackSectionTitle}>Trust & Comfort</Text>
+        <View style={styles.breakdownCard}>
+          {Object.entries(feedbackAnalysis.trust_level_breakdown).map(([key, count]) => (
+            <View key={key} style={styles.breakdownRow}>
+              <Text style={styles.breakdownLabel}>{trustLabels[key] || key}</Text>
+              <View style={styles.breakdownBarContainer}>
+                <View 
+                  style={[
+                    styles.breakdownBar,
+                    { 
+                      width: `${(count / Object.values(feedbackAnalysis.trust_level_breakdown).reduce((a, b) => a + b, 0)) * 100}%`,
+                      backgroundColor: '#8B5CF6'
+                    }
+                  ]} 
+                />
+              </View>
+              <Text style={styles.breakdownCount}>{count}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* OTP Reasons */}
+        {Object.keys(feedbackAnalysis.otp_reasons_breakdown).length > 0 && (
+          <>
+            <Text style={styles.feedbackSectionTitle}>OTP Usage Reasons</Text>
+            <View style={styles.breakdownCard}>
+              {Object.entries(feedbackAnalysis.otp_reasons_breakdown).map(([key, count]) => (
+                <View key={key} style={styles.breakdownRow}>
+                  <Text style={styles.breakdownLabel}>{otpLabels[key] || key}</Text>
+                  <Text style={styles.breakdownCount}>{count}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+
+        {/* Free-Text Feedback */}
+        {feedbackAnalysis.feedback_list.filter(f => f.open_feedback).length > 0 && (
+          <>
+            <Text style={styles.feedbackSectionTitle}>Free-Text Feedback</Text>
+            {feedbackAnalysis.feedback_list
+              .filter(f => f.open_feedback)
+              .slice(0, 5)
+              .map((f, idx) => (
+                <View key={idx} style={styles.feedbackTextCard}>
+                  <Text style={styles.feedbackText}>"{f.open_feedback}"</Text>
+                  <Text style={styles.feedbackDate}>
+                    {new Date(f.submitted_at).toLocaleDateString()}
+                  </Text>
+                </View>
+              ))}
+          </>
+        )}
+      </ScrollView>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
