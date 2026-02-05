@@ -1431,6 +1431,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontStyle: 'italic',
   },
+  logConfidence: {
+    fontSize: 11,
+    color: '#10B981',
+    marginTop: 2,
+    fontWeight: '600',
+  },
   activityCard: {
     flexDirection: 'row',
     backgroundColor: '#fff',
