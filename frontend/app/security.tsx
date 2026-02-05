@@ -154,7 +154,76 @@ export default function Security() {
       case 'activity':
         await fetchActivityLogs();
         break;
+      case 'feedback':
+        await fetchFeedbackAnalysis();
+        break;
     }
+  };
+
+  const fetchFeedbackAnalysis = async () => {
+    try {
+      const token = await AsyncStorage.getItem('access_token');
+      const response = await axios.get(`${BACKEND_URL}/api/admin/feedback/analysis`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (response.data.success) {
+        setFeedbackAnalysis(response.data);
+      }
+    } catch (error: any) {
+      // Calculate locally if API fails
+      try {
+        const feedbackResponse = await axios.get(`${BACKEND_URL}/api/admin/feedback`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (feedbackResponse.data.success) {
+          const feedback = feedbackResponse.data.feedback;
+          const analysis = calculateLocalAnalysis(feedback);
+          setFeedbackAnalysis(analysis);
+        }
+      } catch {
+        setFeedbackAnalysis(null);
+      }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  const calculateLocalAnalysis = (feedback: FeedbackItem[]): FeedbackAnalysis => {
+    const overall: { [key: string]: number } = {};
+    const frt: { [key: string]: number } = {};
+    const otp: { [key: string]: number } = {};
+    const trust: { [key: string]: number } = {};
+    let totalEase = 0;
+    let easeCount = 0;
+
+    feedback.forEach(f => {
+      overall[f.overall_experience] = (overall[f.overall_experience] || 0) + 1;
+      frt[f.frt_experience] = (frt[f.frt_experience] || 0) + 1;
+      if (f.trust_level) trust[f.trust_level] = (trust[f.trust_level] || 0) + 1;
+      if (f.ease_of_use) { totalEase += f.ease_of_use; easeCount++; }
+      f.otp_reasons?.forEach(r => { otp[r] = (otp[r] || 0) + 1; });
+    });
+
+    const frtSuccess = (frt['smooth'] || 0) + (frt['slow'] || 0);
+    const frtTotal = feedback.length;
+    const otpUsed = (frt['failed_otp'] || 0) + (frt['failed_completely'] || 0);
+    const comfortable = (trust['very_comfortable'] || 0) + (trust['somewhat_comfortable'] || 0);
+    const trustTotal = Object.values(trust).reduce((a, b) => a + b, 0);
+
+    return {
+      total_submissions: feedback.length,
+      overall_experience_breakdown: overall,
+      frt_experience_breakdown: frt,
+      otp_reasons_breakdown: otp,
+      trust_level_breakdown: trust,
+      avg_ease_of_use: easeCount > 0 ? totalEase / easeCount : 0,
+      frt_success_rate: frtTotal > 0 ? (frtSuccess / frtTotal) * 100 : 0,
+      otp_fallback_rate: frtTotal > 0 ? (otpUsed / frtTotal) * 100 : 0,
+      comfort_rate: trustTotal > 0 ? (comfortable / trustTotal) * 100 : 0,
+      feedback_list: feedback,
+    };
   };
 
   const fetchActivityLogs = async () => {
