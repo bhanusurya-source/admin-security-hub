@@ -6,13 +6,10 @@ import {
   TouchableOpacity,
   Image,
   Animated,
-  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 
-// Logo URLs
-const COMMUNIDY_LOGO = 'https://customer-assets.emergentagent.com/job_0732d7ad-fac7-49c3-91f2-f038f51552d6/artifacts/6z9ei7ef_Logo.JPG';
+// Welcome Image URL
 const WELCOME_IMAGE = 'https://customer-assets.emergentagent.com/job_0732d7ad-fac7-49c3-91f2-f038f51552d6/artifacts/litl3a8a_ChatGPT%20Image%20Feb%208%2C%202026%2C%2012_41_36%20PM.png';
 
 export default function Welcome() {
