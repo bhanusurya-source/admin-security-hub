@@ -50,8 +50,12 @@ export default function Welcome() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.content}>
-        {/* Welcome Image */}
+      <TouchableOpacity 
+        style={styles.content}
+        onPress={navigateToHome}
+        activeOpacity={0.95}
+      >
+        {/* Welcome Image - Tap anywhere to proceed */}
         <Animated.View 
           style={[
             styles.imageContainer,
@@ -68,22 +72,11 @@ export default function Welcome() {
           />
         </Animated.View>
 
-        {/* Get Started Button */}
-        <Animated.View style={{ opacity: fadeAnim, width: '100%', alignItems: 'center' }}>
-          <TouchableOpacity
-            style={styles.getStartedButton}
-            onPress={navigateToHome}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.getStartedText}>Get Started</Text>
-          </TouchableOpacity>
-        </Animated.View>
-
         {/* Auto-skip hint */}
         <Animated.Text style={[styles.skipHint, { opacity: fadeAnim }]}>
-          Auto-redirecting in 5 seconds...
+          Tap anywhere or wait 5 seconds...
         </Animated.Text>
-      </View>
+      </TouchableOpacity>
     </View>
   );
 }
