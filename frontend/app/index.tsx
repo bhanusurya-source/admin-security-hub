@@ -45,7 +45,7 @@ export default function Welcome() {
   }, []);
 
   const navigateToHome = () => {
-    router.replace('/index');
+    router.replace('/home');
   };
 
   return (
