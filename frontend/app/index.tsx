@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
     paddingBottom: 40,
   },
   imageContainer: {
@@ -102,39 +102,11 @@ const styles = StyleSheet.create({
   welcomeImage: {
     width: '100%',
     height: '100%',
-    maxHeight: 600,
-  },
-  getStartedButton: {
-    backgroundColor: '#4ECDC4',
-    paddingVertical: 16,
-    paddingHorizontal: 60,
-    borderRadius: 30,
-    marginBottom: 16,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#4ECDC4',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 6,
-      },
-      web: {
-        boxShadow: '0 4px 12px rgba(78, 205, 196, 0.3)',
-      },
-      default: {},
-    }),
-  },
-  getStartedText: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    maxHeight: 650,
   },
   skipHint: {
-    fontSize: 12,
+    fontSize: 13,
     color: '#94A3B8',
-    marginTop: 8,
+    marginTop: 12,
   },
 });
