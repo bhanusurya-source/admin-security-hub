@@ -95,9 +95,396 @@ def hash_device_id(device_id):
     """Hash device ID using SHA256"""
     return hashlib.sha256(device_id.encode()).hexdigest()
 
-class SmartGateSecurityTester:
+class CommunIDyAzureFaceTester:
     def __init__(self):
+        self.admin_token = None
+        self.test_user_id = None
+        self.test_face_image = None
         self.test_results = {}
+        
+    def log_test(self, test_name, status, details="", response_data=None):
+        """Log test results with detailed information"""
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        status_symbol = "✅" if status == "PASS" else "❌" if status == "FAIL" else "⚠️"
+        print(f"[{timestamp}] {status_symbol} {test_name}: {details}")
+        
+        if response_data and status == "FAIL":
+            print(f"    Response: {json.dumps(response_data, indent=2)}")
+        
+        self.test_results[test_name] = {
+            "status": status,
+            "details": details,
+            "response": response_data,
+            "timestamp": timestamp
+        }
+
+    def test_1_health_check(self):
+        """Test 1: Health Check - GET /api/"""
+        try:
+            response = requests.get(f"{BASE_URL}/", timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if "CommunIDy" in data.get("message", ""):
+                    self.log_test("1. Health Check", "PASS", f"API running: {data['message']}", data)
+                    return True
+                else:
+                    self.log_test("1. Health Check", "FAIL", f"Unexpected response format", data)
+                    return False
+            else:
+                self.log_test("1. Health Check", "FAIL", f"HTTP {response.status_code}: {response.text}")
+                return False
+                
+        except Exception as e:
+            self.log_test("1. Health Check", "FAIL", f"Connection error: {str(e)}")
+            return False
+
+    def test_2_admin_setup(self):
+        """Test 2: Admin Setup - POST /api/setup/admin"""
+        try:
+            # Generate face image for admin
+            admin_face = create_realistic_face_image()
+            
+            admin_data = {
+                "name": "Test Admin",
+                "phone": "+1234567890",
+                "email": "admin@communidy.test",
+                "face_image_base64": admin_face
+            }
+            
+            response = requests.post(f"{BASE_URL}/setup/admin", json=admin_data, timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success") and data.get("access_token"):
+                    self.admin_token = data["access_token"]
+                    self.log_test("2. Admin Setup", "PASS", 
+                                f"Admin created/found: {data.get('name')}, Token obtained", data)
+                    return True
+                else:
+                    self.log_test("2. Admin Setup", "FAIL", f"No access token in response", data)
+                    return False
+            else:
+                self.log_test("2. Admin Setup", "FAIL", f"HTTP {response.status_code}: {response.text}")
+                return False
+                
+        except Exception as e:
+            self.log_test("2. Admin Setup", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_3_user_enrollment_with_face(self):
+        """Test 3: User Enrollment with Face (Azure Face API) - POST /api/auth/enroll"""
+        try:
+            # Generate realistic face image for enrollment
+            self.test_face_image = create_realistic_face_image()
+            if not self.test_face_image:
+                self.log_test("3. User Enrollment with Face", "FAIL", "Failed to generate face image")
+                return False
+            
+            enrollment_data = {
+                "name": "John Doe",
+                "phone": "+1987654321",
+                "email": "john.doe@test.com",
+                "role": "Resident-Owner",
+                "apartment": "A101",
+                "face_image_base64": self.test_face_image,
+                "device_hash": "test-device-hash-12345",
+                "device_platform": "iOS",
+                "device_name": "iPhone 14",
+                "consent_accepted": True,
+                "liveness_check_passed": True
+            }
+            
+            response = requests.post(f"{BASE_URL}/auth/enroll", json=enrollment_data, timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success") and data.get("user_id"):
+                    self.test_user_id = data["user_id"]
+                    self.log_test("3. User Enrollment with Face", "PASS", 
+                                f"User enrolled with Azure Face API, ID: {self.test_user_id}, Status: {data.get('status')}", data)
+                    return True
+                else:
+                    self.log_test("3. User Enrollment with Face", "FAIL", f"Enrollment failed", data)
+                    return False
+            else:
+                error_data = None
+                try:
+                    error_data = response.json()
+                except:
+                    error_data = response.text
+                self.log_test("3. User Enrollment with Face", "FAIL", f"HTTP {response.status_code}", error_data)
+                return False
+                
+        except Exception as e:
+            self.log_test("3. User Enrollment with Face", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_4_admin_login(self):
+        """Test 4: Admin Login - POST /api/auth/admin/login"""
+        try:
+            if not self.admin_token:
+                self.log_test("4. Admin Login", "FAIL", "No admin token from setup")
+                return False
+            
+            # Test OTP-based admin login
+            # First request OTP
+            otp_response = requests.post(f"{BASE_URL}/auth/otp/request", 
+                                       json={"phone": "+1234567890"}, timeout=TIMEOUT)
+            
+            if otp_response.status_code != 200:
+                self.log_test("4. Admin Login", "FAIL", f"OTP request failed: {otp_response.text}")
+                return False
+            
+            otp_data = otp_response.json()
+            if not otp_data.get("success"):
+                self.log_test("4. Admin Login", "FAIL", f"OTP request unsuccessful", otp_data)
+                return False
+            
+            # Use the test OTP
+            test_otp = otp_data.get("otp_for_testing", "123456")
+            
+            login_data = {
+                "phone": "+1234567890",
+                "otp_code": test_otp,
+                "device_hash": "admin-device-hash",
+                "device_platform": "Web"
+            }
+            
+            response = requests.post(f"{BASE_URL}/auth/admin/login", json=login_data, timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success") and data.get("access_token"):
+                    # Update admin token with fresh one
+                    self.admin_token = data["access_token"]
+                    self.log_test("4. Admin Login", "PASS", 
+                                f"Admin logged in via OTP: {data.get('name')}, Method: {data.get('auth_method')}", data)
+                    return True
+                else:
+                    self.log_test("4. Admin Login", "FAIL", f"Login unsuccessful", data)
+                    return False
+            else:
+                error_data = None
+                try:
+                    error_data = response.json()
+                except:
+                    error_data = response.text
+                self.log_test("4. Admin Login", "FAIL", f"HTTP {response.status_code}", error_data)
+                return False
+                
+        except Exception as e:
+            self.log_test("4. Admin Login", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_5_approve_enrollment(self):
+        """Test 5: Approve Enrollment - POST /api/admin/approve"""
+        try:
+            if not self.admin_token:
+                self.log_test("5. Approve Enrollment", "FAIL", "No admin token available")
+                return False
+            
+            if not self.test_user_id:
+                self.log_test("5. Approve Enrollment", "FAIL", "No test user ID available")
+                return False
+            
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            approval_data = {
+                "target_id": self.test_user_id,
+                "target_type": "enrollment",
+                "action": "approve",
+                "notes": "Test approval for Azure Face API testing"
+            }
+            
+            response = requests.post(f"{BASE_URL}/admin/approve", 
+                                   json=approval_data, headers=headers, timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success"):
+                    self.log_test("5. Approve Enrollment", "PASS", 
+                                f"Enrollment approved: {data.get('message')}", data)
+                    return True
+                else:
+                    self.log_test("5. Approve Enrollment", "FAIL", f"Approval unsuccessful", data)
+                    return False
+            else:
+                error_data = None
+                try:
+                    error_data = response.json()
+                except:
+                    error_data = response.text
+                self.log_test("5. Approve Enrollment", "FAIL", f"HTTP {response.status_code}", error_data)
+                return False
+                
+        except Exception as e:
+            self.log_test("5. Approve Enrollment", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_6_face_login_azure_verification(self):
+        """Test 6: Face Login (Azure Face API Verification) - POST /api/auth/verify"""
+        try:
+            if not self.test_face_image:
+                self.log_test("6. Face Login (Azure Verification)", "FAIL", "No test face image available")
+                return False
+            
+            # Wait a moment for approval to propagate
+            time.sleep(3)
+            
+            verification_data = {
+                "face_image_base64": self.test_face_image,  # Same face as enrollment
+                "device_hash": "test-device-hash-12345",  # Same device as enrollment
+                "device_platform": "iOS"
+            }
+            
+            response = requests.post(f"{BASE_URL}/auth/verify", 
+                                   json=verification_data, timeout=TIMEOUT)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success") and data.get("access_token"):
+                    confidence = data.get("confidence", 0)
+                    self.log_test("6. Face Login (Azure Verification)", "PASS", 
+                                f"Azure Face API verified with {confidence:.1f}% confidence, User: {data.get('name')}", data)
+                    return True
+                else:
+                    self.log_test("6. Face Login (Azure Verification)", "FAIL", 
+                                f"Verification unsuccessful", data)
+                    return False
+            else:
+                error_data = None
+                try:
+                    error_data = response.json()
+                except:
+                    error_data = response.text
+                self.log_test("6. Face Login (Azure Verification)", "FAIL", f"HTTP {response.status_code}", error_data)
+                return False
+                
+        except Exception as e:
+            self.log_test("6. Face Login (Azure Verification)", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def test_7_otp_fallback_login(self):
+        """Test 7: OTP Fallback Login - POST /api/auth/otp/request and verify"""
+        try:
+            # Test OTP Request
+            otp_request_data = {"phone": "+1987654321"}  # Test user phone
+            
+            response = requests.post(f"{BASE_URL}/auth/otp/request", 
+                                   json=otp_request_data, timeout=TIMEOUT)
+            
+            if response.status_code != 200:
+                error_data = None
+                try:
+                    error_data = response.json()
+                except:
+                    error_data = response.text
+                self.log_test("7. OTP Fallback Login", "FAIL", f"OTP request failed - HTTP {response.status_code}", error_data)
+                return False
+            
+            otp_data = response.json()
+            if not otp_data.get("success"):
+                self.log_test("7. OTP Fallback Login", "FAIL", f"OTP request unsuccessful", otp_data)
+                return False
+            
+            # Get the test OTP (code "123456" as mentioned in review)
+            test_otp = otp_data.get("otp_for_testing", "123456")
+            
+            # Test OTP Verification
+            otp_verify_data = {
+                "phone": "+1987654321",
+                "otp_code": test_otp,
+                "device_hash": "test-device-hash-otp"
+            }
+            
+            verify_response = requests.post(f"{BASE_URL}/auth/otp/verify", 
+                                          json=otp_verify_data, timeout=TIMEOUT)
+            
+            if verify_response.status_code == 200:
+                verify_data = verify_response.json()
+                if verify_data.get("success") and verify_data.get("access_token"):
+                    self.log_test("7. OTP Fallback Login", "PASS", 
+                                f"OTP login successful for user: {verify_data.get('name')}, Device status: {verify_data.get('device_status')}", verify_data)
+                    return True
+                else:
+                    self.log_test("7. OTP Fallback Login", "FAIL", f"OTP verification unsuccessful", verify_data)
+                    return False
+            else:
+                error_data = None
+                try:
+                    error_data = verify_response.json()
+                except:
+                    error_data = verify_response.text
+                self.log_test("7. OTP Fallback Login", "FAIL", f"OTP verify failed - HTTP {verify_response.status_code}", error_data)
+                return False
+                
+        except Exception as e:
+            self.log_test("7. OTP Fallback Login", "FAIL", f"Error: {str(e)}")
+            return False
+
+    def run_azure_face_api_tests(self):
+        """Run all Azure Face API integration tests as specified in review request"""
+        print("🚀 CommunIDy Backend API Testing with Azure Face API Integration")
+        print("=" * 80)
+        print(f"Backend URL: {BASE_URL}")
+        print(f"Test Focus: Azure Face API for face enrollment and verification")
+        print(f"Started at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        print("=" * 80)
+        
+        # Run tests in the exact order specified in review request
+        tests = [
+            ("1. Health Check", self.test_1_health_check),
+            ("2. Admin Setup", self.test_2_admin_setup),
+            ("3. User Enrollment with Face (Azure Face API)", self.test_3_user_enrollment_with_face),
+            ("4. Admin Login", self.test_4_admin_login),
+            ("5. Approve Enrollment", self.test_5_approve_enrollment),
+            ("6. Face Login (Azure Face API Verification)", self.test_6_face_login_azure_verification),
+            ("7. OTP Fallback Login", self.test_7_otp_fallback_login)
+        ]
+        
+        passed = 0
+        total = len(tests)
+        
+        for test_name, test_func in tests:
+            try:
+                print(f"\n🔄 Running {test_name}...")
+                if test_func():
+                    passed += 1
+                time.sleep(2)  # Brief pause between tests for Azure API rate limiting
+            except Exception as e:
+                self.log_test(test_name, "FAIL", f"Test crashed: {str(e)}")
+        
+        # Print summary
+        print("\n" + "=" * 80)
+        print("📊 AZURE FACE API INTEGRATION TEST SUMMARY")
+        print("=" * 80)
+        print(f"Overall Result: {passed}/{total} tests passed ({passed/total*100:.1f}%)")
+        
+        # Print detailed results
+        print("\n📋 DETAILED TEST RESULTS:")
+        for test_name, result in self.test_results.items():
+            status_symbol = "✅" if result["status"] == "PASS" else "❌"
+            print(f"{status_symbol} {test_name}: {result['details']}")
+        
+        # Check for critical failures
+        critical_tests = ["1. Health Check", "2. Admin Setup", "3. User Enrollment with Face (Azure Face API)"]
+        critical_failures = [test for test in critical_tests if test in self.test_results and self.test_results[test]["status"] == "FAIL"]
+        
+        if critical_failures:
+            print(f"\n🚨 CRITICAL FAILURES: {', '.join(critical_failures)}")
+            print("These failures prevent testing of dependent functionality.")
+        
+        # Azure Face API specific notes
+        print(f"\n📝 AZURE FACE API NOTES:")
+        print("- Face IDs from Azure have 24-hour TTL")
+        print("- Enrollment stores face_id from Azure, not embeddings")
+        print("- Verification uses Azure's face-to-face verify endpoint")
+        print("- Face detection requires clear, well-lit face images")
+        
+        print(f"\nCompleted at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        print("=" * 80)
+        
+        return passed, total, self.test_results
         
     def test_api_health(self):
         """Test if API is accessible"""
