@@ -1425,16 +1425,22 @@ async def create_admin_user(admin_data: dict):
         # Create face template if provided
         if admin_data.get("face_image_base64"):
             try:
-                image_array = base64_to_image(admin_data["face_image_base64"])
-                face_encoding, quality = extract_face_embedding(image_array)
+                # Detect face using Azure Face API
+                image_bytes = decode_base64_image(admin_data["face_image_base64"])
+                face_result = await detect_face_azure(image_bytes)
                 
-                template = FaceTemplate(
-                    user_id=admin.id,
-                    face_encoding=face_encoding,
-                    consent_record_id="admin-setup",
-                    liveness_passed=True
-                )
-                await db.face_templates.insert_one(template.dict())
+                if face_result["success"]:
+                    face_id = face_result["face_id"]
+                    quality = face_result["quality_score"]
+                    
+                    template = FaceTemplate(
+                        user_id=admin.id,
+                        face_encoding=[face_id],  # Store face_id as single-item list
+                        consent_record_id="admin-setup",
+                        quality_score=quality,
+                        liveness_passed=True
+                    )
+                    await db.face_templates.insert_one(template.dict())
             except Exception as e:
                 logger.warning(f"Admin face template creation failed: {str(e)}")
         
