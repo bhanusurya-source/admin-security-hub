@@ -472,9 +472,15 @@ async def enroll_user(request: EnrollmentRequest):
         if not request.consent_accepted:
             raise HTTPException(status_code=400, detail="Consent required for enrollment")
         
-        # Extract face embedding
-        image_array = base64_to_image(request.face_image_base64)
-        face_encoding, quality_score = extract_face_embedding(image_array)
+        # Detect face using Azure Face API
+        image_bytes = decode_base64_image(request.face_image_base64)
+        face_result = await detect_face_azure(image_bytes)
+        
+        if not face_result["success"]:
+            raise HTTPException(status_code=400, detail=face_result["error"])
+        
+        face_id = face_result["face_id"]
+        quality_score = face_result["quality_score"]
         
         # Create user
         user = User(
