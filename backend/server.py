@@ -555,10 +555,14 @@ async def verify_face(request: LoginRequest):
         if not request.face_image_base64:
             raise HTTPException(status_code=400, detail="Face image required")
         
-        # Extract face embedding from input
-        image_array = base64_to_image(request.face_image_base64)
-        input_encoding, _ = extract_face_embedding(image_array)
+        # Detect face in input image using Azure Face API
+        image_bytes = decode_base64_image(request.face_image_base64)
+        input_face_result = await detect_face_azure(image_bytes)
         
+        if not input_face_result["success"]:
+            raise HTTPException(status_code=400, detail=input_face_result["error"])
+        
+        input_face_id = input_face_result["face_id"]
         device_hash = hash_device_id(request.device_hash)
         
         # Find all active users with face templates
@@ -568,16 +572,24 @@ async def verify_face(request: LoginRequest):
         best_confidence = 0.0
         
         for user in users:
-            # Get user's face template
+            # Get user's face template (contains stored face_id)
             template = await db.face_templates.find_one({"user_id": user["id"]})
-            if not template:
+            if not template or not template.get("face_encoding"):
                 continue
             
-            matched, confidence = compare_faces(input_encoding, template["face_encoding"])
+            # Extract stored face_id (stored as first element in face_encoding list)
+            stored_face_id = template["face_encoding"][0] if template["face_encoding"] else None
+            if not stored_face_id:
+                continue
             
-            if matched and confidence > best_confidence:
-                best_confidence = confidence
-                best_match = user
+            # Verify faces using Azure Face API
+            verification_result = await verify_faces_azure(input_face_id, stored_face_id)
+            
+            if verification_result["success"] and verification_result["matched"]:
+                confidence = verification_result["confidence"]
+                if confidence > best_confidence:
+                    best_confidence = confidence
+                    best_match = user
         
         if not best_match:
             await log_auth_attempt(
