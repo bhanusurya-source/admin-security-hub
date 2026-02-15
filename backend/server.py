@@ -1318,27 +1318,33 @@ async def admin_login(request: LoginRequest):
         # Try face verification first if provided
         if request.face_image_base64:
             try:
-                image_array = base64_to_image(request.face_image_base64)
-                input_encoding, _ = extract_face_embedding(image_array)
+                # Detect face in input image using Azure Face API
+                image_bytes = decode_base64_image(request.face_image_base64)
+                input_face_result = await detect_face_azure(image_bytes)
                 
-                # Find admin users
-                admins = await db.users.find({"role": UserRole.ADMIN, "status": "approved"}).to_list(10)
-                
-                for admin in admins:
-                    template = await db.face_templates.find_one({"user_id": admin["id"]})
-                    if template:
-                        matched, confidence = compare_faces(input_encoding, template["face_encoding"])
-                        if matched:
-                            token = create_access_token({"sub": admin["id"], "role": admin["role"]})
-                            return {
-                                "success": True,
-                                "user_id": admin["id"],
-                                "name": admin["name"],
-                                "role": admin["role"],
-                                "access_token": token,
-                                "token_type": "bearer",
-                                "auth_method": "FRT"
-                            }
+                if input_face_result["success"]:
+                    input_face_id = input_face_result["face_id"]
+                    
+                    # Find admin users
+                    admins = await db.users.find({"role": UserRole.ADMIN, "status": "approved"}).to_list(10)
+                    
+                    for admin in admins:
+                        template = await db.face_templates.find_one({"user_id": admin["id"]})
+                        if template and template.get("face_encoding"):
+                            stored_face_id = template["face_encoding"][0] if template["face_encoding"] else None
+                            if stored_face_id:
+                                verification_result = await verify_faces_azure(input_face_id, stored_face_id)
+                                if verification_result["success"] and verification_result["matched"]:
+                                    token = create_access_token({"sub": admin["id"], "role": admin["role"]})
+                                    return {
+                                        "success": True,
+                                        "user_id": admin["id"],
+                                        "name": admin["name"],
+                                        "role": admin["role"],
+                                        "access_token": token,
+                                        "token_type": "bearer",
+                                        "auth_method": "FRT"
+                                    }
             except Exception as e:
                 logger.warning(f"Admin face login failed: {str(e)}")
         
