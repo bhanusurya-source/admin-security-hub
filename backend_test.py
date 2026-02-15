@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-SmartGate Security MVP Backend API Testing Suite
-Tests all backend APIs according to the priority order specified in test_result.md
+CommunIDy Backend API Testing with Azure Face API Integration
+Tests all endpoints including face enrollment and verification as requested in review
 """
 
 import requests
@@ -11,8 +11,10 @@ import time
 from datetime import datetime
 import hashlib
 import os
+from PIL import Image, ImageDraw
+import io
 
-# Configuration
+# Configuration - Using the backend URL from review request
 BASE_URL = "https://community-security.preview.emergentagent.com/api"
 TIMEOUT = 30
 
