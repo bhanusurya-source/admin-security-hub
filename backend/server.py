@@ -13,7 +13,6 @@ from datetime import datetime, timedelta
 import base64
 import io
 from PIL import Image
-import numpy as np
 from bson import ObjectId
 import hashlib
 import jwt
