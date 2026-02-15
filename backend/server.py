@@ -502,10 +502,10 @@ async def enroll_user(request: EnrollmentRequest):
         )
         await db.consent_records.insert_one(consent.dict())
         
-        # Store face template
+        # Store face template with Azure Face ID
         template = FaceTemplate(
             user_id=user.id,
-            face_encoding=face_encoding,
+            face_encoding=[face_id],  # Store face_id as single-item list for compatibility
             consent_record_id=consent.id,
             quality_score=quality_score,
             liveness_passed=request.liveness_check_passed
