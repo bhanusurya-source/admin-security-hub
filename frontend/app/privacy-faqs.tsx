@@ -203,7 +203,7 @@ export default function PrivacyFAQs() {
         <View style={styles.bottomInfo}>
           <Ionicons name="information-circle" size={20} color="#64748B" />
           <Text style={styles.bottomInfoText}>
-            For more information about our privacy practices, contact us at privacy@communidy.com
+            For more information about our privacy practices, contact us at privacy@communidy.in
           </Text>
         </View>
       </ScrollView>
