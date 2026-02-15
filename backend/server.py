@@ -14,15 +14,21 @@ import base64
 import io
 from PIL import Image
 import numpy as np
-from deepface import DeepFace
-import cv2
-import tempfile
 from bson import ObjectId
 import hashlib
 import jwt
 from passlib.context import CryptContext
 import secrets
 import re
+
+# Azure Face API imports
+from azure.ai.vision.face import FaceClient
+from azure.ai.vision.face.models import (
+    FaceDetectionModel,
+    FaceRecognitionModel,
+    FaceAttributeTypeDetection03,
+)
+from azure.core.credentials import AzureKeyCredential
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -31,6 +37,22 @@ load_dotenv(ROOT_DIR / '.env')
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
+
+# Azure Face API Configuration
+AZURE_FACE_API_KEY = os.environ.get('AZURE_FACE_API_KEY')
+AZURE_FACE_ENDPOINT = os.environ.get('AZURE_FACE_ENDPOINT')
+
+# Initialize Azure Face Client
+face_client = None
+if AZURE_FACE_API_KEY and AZURE_FACE_ENDPOINT:
+    try:
+        face_client = FaceClient(
+            endpoint=AZURE_FACE_ENDPOINT,
+            credential=AzureKeyCredential(AZURE_FACE_API_KEY)
+        )
+        logging.info("Azure Face API client initialized successfully")
+    except Exception as e:
+        logging.error(f"Failed to initialize Azure Face API: {e}")
 
 # Security
 SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'communidy-secret-key-change-in-production')
