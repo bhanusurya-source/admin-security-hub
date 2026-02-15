@@ -19,60 +19,149 @@ BASE_URL = "https://community-security.preview.emergentagent.com/api"
 TIMEOUT = 30
 
 def create_realistic_face_image():
-    """Create a more realistic test face image for Azure Face API testing"""
+    """Create a high-quality test face image for Azure Face API testing"""
     try:
-        # Create a larger, more realistic face image that Azure Face API can detect
-        img = Image.new('RGB', (400, 500), color=(240, 220, 200))  # Skin tone background
+        # Create a high-resolution, high-quality face image that meets Azure Face API requirements
+        # Minimum 200x200 pixels, clear features, good contrast
+        img = Image.new('RGB', (600, 800), color=(245, 230, 210))  # High-quality skin tone
         draw = ImageDraw.Draw(img)
         
-        # Face outline (oval)
-        draw.ellipse([100, 80, 300, 350], fill=(255, 220, 177), outline=(200, 180, 140), width=3)
+        # Face outline (oval) - larger and more defined
+        face_left, face_top, face_right, face_bottom = 150, 120, 450, 550
+        draw.ellipse([face_left, face_top, face_right, face_bottom], 
+                    fill=(255, 220, 177), outline=(200, 180, 140), width=4)
         
-        # Hair
-        draw.ellipse([80, 60, 320, 200], fill=(101, 67, 33), outline=(80, 50, 20), width=2)
+        # Hair - more realistic shape and color
+        draw.ellipse([120, 80, 480, 280], fill=(101, 67, 33), outline=(80, 50, 20), width=3)
         
-        # Eyes (more realistic and larger)
+        # Eyes - much larger and more detailed (critical for Azure Face API)
+        eye_width, eye_height = 60, 40
         # Left eye
-        draw.ellipse([140, 180, 180, 210], fill='white', outline='black', width=2)
-        draw.ellipse([155, 190, 165, 200], fill='brown')
-        draw.ellipse([158, 192, 162, 197], fill='black')  # pupil
+        left_eye_x, left_eye_y = 200, 250
+        draw.ellipse([left_eye_x, left_eye_y, left_eye_x + eye_width, left_eye_y + eye_height], 
+                    fill='white', outline='black', width=3)
+        # Iris and pupil
+        iris_size = 25
+        draw.ellipse([left_eye_x + 17, left_eye_y + 7, left_eye_x + 17 + iris_size, left_eye_y + 7 + iris_size], 
+                    fill=(70, 130, 180))  # Blue iris
+        pupil_size = 12
+        draw.ellipse([left_eye_x + 24, left_eye_y + 14, left_eye_x + 24 + pupil_size, left_eye_y + 14 + pupil_size], 
+                    fill='black')
         
-        # Right eye  
-        draw.ellipse([220, 180, 260, 210], fill='white', outline='black', width=2)
-        draw.ellipse([235, 190, 245, 200], fill='brown')
-        draw.ellipse([238, 192, 242, 197], fill='black')  # pupil
+        # Right eye
+        right_eye_x, right_eye_y = 340, 250
+        draw.ellipse([right_eye_x, right_eye_y, right_eye_x + eye_width, right_eye_y + eye_height], 
+                    fill='white', outline='black', width=3)
+        # Iris and pupil
+        draw.ellipse([right_eye_x + 17, right_eye_y + 7, right_eye_x + 17 + iris_size, right_eye_y + 7 + iris_size], 
+                    fill=(70, 130, 180))  # Blue iris
+        draw.ellipse([right_eye_x + 24, right_eye_y + 14, right_eye_x + 24 + pupil_size, right_eye_y + 14 + pupil_size], 
+                    fill='black')
         
-        # Eyebrows
-        draw.ellipse([135, 160, 185, 175], fill=(101, 67, 33))
-        draw.ellipse([215, 160, 265, 175], fill=(101, 67, 33))
+        # Eyebrows - more prominent
+        draw.ellipse([190, 220, 270, 240], fill=(101, 67, 33), outline=(80, 50, 20), width=2)
+        draw.ellipse([330, 220, 410, 240], fill=(101, 67, 33), outline=(80, 50, 20), width=2)
         
-        # Nose (more detailed and prominent)
-        draw.polygon([(200, 220), (190, 260), (210, 260)], fill=(240, 200, 160))
-        draw.ellipse([185, 250, 195, 265], fill=(220, 180, 140))  # nostril
-        draw.ellipse([205, 250, 215, 265], fill=(220, 180, 140))  # nostril
+        # Nose - more detailed and prominent (important for face detection)
+        nose_points = [(300, 320), (280, 380), (320, 380)]
+        draw.polygon(nose_points, fill=(240, 200, 160), outline=(200, 160, 120))
+        # Nostrils
+        draw.ellipse([285, 370, 295, 385], fill=(220, 180, 140))
+        draw.ellipse([305, 370, 315, 385], fill=(220, 180, 140))
         
-        # Mouth (more realistic and larger)
-        draw.ellipse([170, 290, 230, 320], fill=(200, 100, 100), outline=(150, 50, 50), width=2)
+        # Mouth - larger and more defined
+        mouth_width, mouth_height = 80, 30
+        mouth_x, mouth_y = 260, 420
+        draw.ellipse([mouth_x, mouth_y, mouth_x + mouth_width, mouth_y + mouth_height], 
+                    fill=(200, 100, 100), outline=(150, 50, 50), width=3)
         
-        # Add facial features for better detection
-        # Cheeks
-        draw.ellipse([110, 240, 140, 270], fill=(255, 200, 177), outline=(240, 180, 160))
-        draw.ellipse([260, 240, 290, 270], fill=(255, 200, 177), outline=(240, 180, 160))
+        # Add facial structure for better detection
+        # Cheekbones
+        draw.ellipse([160, 340, 200, 380], fill=(255, 200, 177), outline=(240, 180, 160), width=2)
+        draw.ellipse([400, 340, 440, 380], fill=(255, 200, 177), outline=(240, 180, 160), width=2)
         
-        # Chin definition
-        draw.ellipse([180, 340, 220, 370], fill=(250, 210, 167))
+        # Jawline definition
+        draw.ellipse([250, 480, 350, 520], fill=(250, 210, 167), outline=(230, 190, 147), width=2)
         
-        # Add some texture/details for better face detection
-        # Forehead
-        draw.ellipse([170, 120, 230, 140], fill=(245, 215, 172))
+        # Forehead definition
+        draw.ellipse([220, 180, 380, 220], fill=(245, 215, 172), outline=(225, 195, 152), width=1)
         
-        # Convert to base64
+        # Add some texture and shading for realism
+        # Light shading on the right side of face
+        for i in range(5):
+            shade_alpha = 20 - i * 3
+            draw.ellipse([face_right - 30 - i*5, face_top + 50, face_right - i*5, face_bottom - 50], 
+                        fill=(235 - shade_alpha, 200 - shade_alpha, 157 - shade_alpha))
+        
+        # Convert to high-quality JPEG
         buffer = io.BytesIO()
-        img.save(buffer, format='JPEG', quality=95)
+        img.save(buffer, format='JPEG', quality=98, optimize=True)
         img_str = base64.b64encode(buffer.getvalue()).decode()
-        return img_str  # Return without data URL prefix
+        return img_str
     except Exception as e:
         print(f"Error creating face image: {e}")
+        return None
+
+def create_alternative_face_image():
+    """Create an alternative face image with different features"""
+    try:
+        # Create a different face for testing face verification
+        img = Image.new('RGB', (600, 800), color=(250, 235, 215))  # Slightly different skin tone
+        draw = ImageDraw.Draw(img)
+        
+        # Face outline - slightly different shape
+        face_left, face_top, face_right, face_bottom = 140, 110, 460, 560
+        draw.ellipse([face_left, face_top, face_right, face_bottom], 
+                    fill=(250, 215, 172), outline=(210, 175, 135), width=4)
+        
+        # Different hair color and style
+        draw.ellipse([110, 70, 490, 290], fill=(139, 69, 19), outline=(100, 50, 15), width=3)  # Brown hair
+        
+        # Eyes - green instead of blue
+        eye_width, eye_height = 55, 35
+        # Left eye
+        left_eye_x, left_eye_y = 210, 260
+        draw.ellipse([left_eye_x, left_eye_y, left_eye_x + eye_width, left_eye_y + eye_height], 
+                    fill='white', outline='black', width=3)
+        iris_size = 22
+        draw.ellipse([left_eye_x + 16, left_eye_y + 6, left_eye_x + 16 + iris_size, left_eye_y + 6 + iris_size], 
+                    fill=(34, 139, 34))  # Green iris
+        pupil_size = 10
+        draw.ellipse([left_eye_x + 22, left_eye_y + 12, left_eye_x + 22 + pupil_size, left_eye_y + 12 + pupil_size], 
+                    fill='black')
+        
+        # Right eye
+        right_eye_x, right_eye_y = 335, 260
+        draw.ellipse([right_eye_x, right_eye_y, right_eye_x + eye_width, right_eye_y + eye_height], 
+                    fill='white', outline='black', width=3)
+        draw.ellipse([right_eye_x + 16, right_eye_y + 6, right_eye_x + 16 + iris_size, right_eye_y + 6 + iris_size], 
+                    fill=(34, 139, 34))  # Green iris
+        draw.ellipse([right_eye_x + 22, right_eye_y + 12, right_eye_x + 22 + pupil_size, right_eye_y + 12 + pupil_size], 
+                    fill='black')
+        
+        # Eyebrows - different color
+        draw.ellipse([200, 230, 275, 250], fill=(139, 69, 19), outline=(100, 50, 15), width=2)
+        draw.ellipse([325, 230, 400, 250], fill=(139, 69, 19), outline=(100, 50, 15), width=2)
+        
+        # Nose
+        nose_points = [(300, 330), (285, 390), (315, 390)]
+        draw.polygon(nose_points, fill=(235, 195, 155), outline=(195, 155, 115))
+        draw.ellipse([290, 380, 300, 395], fill=(215, 175, 135))
+        draw.ellipse([300, 380, 310, 395], fill=(215, 175, 135))
+        
+        # Mouth - slightly different
+        mouth_width, mouth_height = 75, 25
+        mouth_x, mouth_y = 262, 430
+        draw.ellipse([mouth_x, mouth_y, mouth_x + mouth_width, mouth_y + mouth_height], 
+                    fill=(190, 90, 90), outline=(140, 40, 40), width=3)
+        
+        # Convert to high-quality JPEG
+        buffer = io.BytesIO()
+        img.save(buffer, format='JPEG', quality=98, optimize=True)
+        img_str = base64.b64encode(buffer.getvalue()).decode()
+        return img_str
+    except Exception as e:
+        print(f"Error creating alternative face image: {e}")
         return None
 
 class CommunIDyAzureFaceTester:
