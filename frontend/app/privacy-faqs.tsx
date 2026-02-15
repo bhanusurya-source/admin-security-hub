@@ -46,14 +46,14 @@ interface FAQ {
 const FAQ_DATA: FAQ[] = [
   {
     id: '1',
-    question: 'Where is face template stored? How is it maintained?',
-    answer: 'Face templates (biometric embeddings) are stored securely in our database.',
+    question: 'Where is face data stored? How is it maintained?',
+    answer: 'Your facial data is processed securely using Microsoft Azure Face API.',
     highlights: [
-      "Only mathematical embeddings (512-dimensional vectors) are stored, NOT actual photos",
-      "DeepFace library extracts facial features and converts them to numerical vectors",
-      "Original face images are processed in-memory and immediately discarded after embedding extraction",
-      "Embeddings cannot be reverse-engineered to recreate the original photo",
-      "Face templates are linked to user IDs but contain no PII directly"
+      "Face verification is handled by Azure Cognitive Services - a trusted enterprise cloud platform",
+      "Only temporary Face IDs (valid for 24 hours) are stored, NOT actual photos",
+      "Azure Face API processes images in real-time and discards them immediately",
+      "No facial images or biometric data is stored on our servers permanently",
+      "Face IDs are cryptographically secure and cannot recreate original photos"
     ],
     icon: 'shield-checkmark',
   },
@@ -63,12 +63,11 @@ const FAQ_DATA: FAQ[] = [
     answer: 'This is by design - we follow a Privacy-First Architecture.',
     highlights: [
       "No photos are stored after enrollment processing",
-      "Original face images are used ONLY for embedding extraction, then immediately discarded",
-      "Only mathematical face embeddings (non-reversible) are retained",
+      "Images are sent to Azure Face API for verification, then immediately discarded",
+      "Only temporary Face IDs are retained for authentication purposes",
       "This ensures GDPR/Data Privacy compliance - no PII images stored",
       "Prevents data breach exposure of facial images",
-      "Minimizes sensitive PII storage footprint",
-      "Reduces liability in case of security incidents"
+      "Minimizes sensitive PII storage footprint"
     ],
     icon: 'eye-off',
   },
@@ -80,31 +79,33 @@ const FAQ_DATA: FAQ[] = [
       "Admins see enrollment details (name, phone, role, timestamp) only",
       "Face images are NOT stored or displayed to admins",
       "Approval is based on enrollment metadata only",
-      "For Government ID verification (future): separate ID upload with explicit user consent"
+      "Azure Face API validates image quality without exposing photos to admins"
     ],
     icon: 'lock-closed',
   },
   {
     id: '4',
-    question: 'Is my facial data encrypted?',
-    answer: 'Yes, your biometric data is protected with multiple security layers.',
+    question: 'Is my facial data encrypted and secure?',
+    answer: 'Yes, your biometric data is protected with enterprise-grade security.',
     highlights: [
-      "Face embeddings are stored in encrypted database collections",
-      "All API communications use HTTPS encryption",
-      "No raw biometric images are ever stored",
-      "Access to biometric data is strictly role-based"
+      "Azure Face API uses Microsoft's enterprise security infrastructure",
+      "All communications use TLS 1.2+ encryption (HTTPS)",
+      "Data is processed in Azure's SOC 2 Type II certified data centers",
+      "No raw biometric images are ever stored on CommunIDy servers",
+      "Access to verification APIs is strictly authenticated and logged"
     ],
     icon: 'key',
   },
   {
     id: '5',
     question: 'Can someone use my photo to login as me?',
-    answer: 'The system has multiple safeguards against spoofing attacks.',
+    answer: 'Azure Face API has multiple safeguards against spoofing attacks.',
     highlights: [
-      "Liveness detection helps identify fake/printed photos",
-      "Confidence threshold ensures high match accuracy",
-      "Failed attempts are logged and monitored",
-      "Multiple failures can trigger account lockout"
+      "Azure's Quality for Recognition feature rejects low-quality or suspicious images",
+      "High confidence threshold (minimum 50%) ensures accurate matching",
+      "Failed verification attempts are logged and monitored",
+      "Multiple failures trigger security alerts",
+      "Future: Advanced liveness detection for enhanced anti-spoofing"
     ],
     icon: 'finger-print',
   },
@@ -114,7 +115,8 @@ const FAQ_DATA: FAQ[] = [
     answer: 'You have full control over your data.',
     highlights: [
       "Contact admin to request account deletion",
-      "All associated face templates will be permanently removed",
+      "All associated Face IDs will be permanently removed",
+      "Azure Face API data expires automatically after 24 hours",
       "Deletion is irreversible - re-enrollment required for future access",
       "Audit logs of deletion are maintained for compliance"
     ],
