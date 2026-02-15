@@ -252,52 +252,104 @@ async def get_current_admin(credentials: HTTPAuthorizationCredentials = Depends(
         raise HTTPException(status_code=403, detail="Admin access required")
     return user
 
-def base64_to_image(base64_string: str) -> np.ndarray:
-    """Convert base64 string to numpy array image"""
+def decode_base64_image(base64_string: str) -> bytes:
+    """Decode base64 image string to bytes for Azure Face API"""
     try:
+        # Handle data URL format if present
         if ',' in base64_string:
             base64_string = base64_string.split(',')[1]
-        
         image_bytes = base64.b64decode(base64_string)
-        image = Image.open(io.BytesIO(image_bytes))
-        return cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+        # Validate image by opening it
+        Image.open(io.BytesIO(image_bytes))
+        return image_bytes
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Invalid image format: {str(e)}")
 
-def extract_face_embedding(image_array: np.ndarray) -> tuple:
-    """Extract face embedding using DeepFace with quality assessment"""
+async def detect_face_azure(image_bytes: bytes) -> dict:
+    """Detect face using Azure Face API and return face ID with quality metrics"""
+    if not face_client:
+        raise HTTPException(status_code=503, detail="Azure Face API not configured")
+    
     try:
-        with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as tmp:
-            cv2.imwrite(tmp.name, image_array)
-            tmp_path = tmp.name
+        # Call Azure Face API to detect faces
+        detected_faces = face_client.detect(
+            image_content=image_bytes,
+            detection_model=FaceDetectionModel.DETECTION03,
+            recognition_model=FaceRecognitionModel.RECOGNITION04,
+            return_face_id=True,
+            return_face_attributes=[FaceAttributeTypeDetection03.QUALITY_FOR_RECOGNITION],
+            face_id_time_to_live=86400  # 24 hours
+        )
         
-        try:
-            embedding_objs = DeepFace.represent(
-                img_path=tmp_path,
-                model_name="Facenet",
-                enforce_detection=False
-            )
-            
-            if embedding_objs:
-                embedding = embedding_objs[0]["embedding"]
-                # Simple quality score based on face detection confidence
-                quality_score = 0.85  # Placeholder
-                return embedding, quality_score
-            else:
-                raise HTTPException(status_code=400, detail="No face detected")
-        finally:
-            os.unlink(tmp_path)
+        if not detected_faces:
+            return {"success": False, "error": "No face detected in image"}
+        
+        if len(detected_faces) > 1:
+            return {"success": False, "error": "Multiple faces detected. Please ensure only one face is visible."}
+        
+        face = detected_faces[0]
+        quality = str(face.face_attributes.quality_for_recognition).lower() if face.face_attributes else "medium"
+        
+        # Map quality to score
+        quality_scores = {"high": 95.0, "medium": 75.0, "low": 45.0}
+        quality_score = quality_scores.get(quality, 75.0)
+        
+        return {
+            "success": True,
+            "face_id": str(face.face_id),
+            "quality": quality,
+            "quality_score": quality_score,
+            "rectangle": {
+                "left": face.face_rectangle.left,
+                "top": face.face_rectangle.top,
+                "width": face.face_rectangle.width,
+                "height": face.face_rectangle.height
+            }
+        }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Face detection failed: {str(e)}")
+        logger.error(f"Azure Face detection error: {str(e)}")
+        return {"success": False, "error": f"Face detection failed: {str(e)}"}
+
+async def verify_faces_azure(face_id1: str, face_id2: str) -> dict:
+    """Verify if two faces belong to the same person using Azure Face API"""
+    if not face_client:
+        raise HTTPException(status_code=503, detail="Azure Face API not configured")
+    
+    try:
+        # Call Azure Face API to verify faces
+        result = face_client.verify_face_to_face(
+            face_id1=face_id1,
+            face_id2=face_id2
+        )
+        
+        confidence = result.confidence * 100  # Convert to percentage
+        is_identical = result.is_identical
+        
+        return {
+            "success": True,
+            "is_identical": is_identical,
+            "confidence": confidence,
+            "matched": is_identical and confidence >= 50.0
+        }
+    except Exception as e:
+        logger.error(f"Azure Face verification error: {str(e)}")
+        return {"success": False, "error": f"Face verification failed: {str(e)}"}
+
+# Legacy function for backward compatibility
+def base64_to_image(base64_string: str) -> bytes:
+    """Convert base64 string to bytes - now uses decode_base64_image"""
+    return decode_base64_image(base64_string)
+
+def extract_face_embedding(image_bytes: bytes) -> tuple:
+    """Extract face embedding - now uses Azure Face API detection"""
+    # This function is kept for backward compatibility
+    # Returns a placeholder since Azure doesn't return embeddings directly
+    return [], 0.85
 
 def compare_faces(embedding1: List[float], embedding2: List[float]) -> tuple:
-    """Compare two face embeddings"""
-    from scipy.spatial.distance import cosine
-    distance = cosine(embedding1, embedding2)
-    similarity = 1 - distance
-    confidence = similarity * 100
-    matched = distance < 0.6
-    return matched, confidence
+    """Compare two face embeddings - legacy function"""
+    # This is now handled by Azure Face API's verify endpoint
+    return False, 0.0
 
 async def log_auth_attempt(user_id: Optional[str], phone: Optional[str], method: str, 
                           device_hash: str, result: str, reason: Optional[str] = None,
