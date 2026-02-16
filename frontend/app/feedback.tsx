@@ -548,10 +548,22 @@ const styles = StyleSheet.create({
   scaleContainer: {
     alignItems: 'center',
   },
-  scaleLabel: {
+  scaleLabelsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
+    paddingHorizontal: 4,
+    marginBottom: 12,
+  },
+  scaleLabelLeft: {
     fontSize: 12,
     color: '#64748B',
-    marginVertical: 8,
+    fontWeight: '500',
+  },
+  scaleLabelRight: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
   },
   scaleButtons: {
     flexDirection: 'row',
