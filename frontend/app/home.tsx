@@ -151,7 +151,10 @@ export default function Home() {
               style={styles.brandNameImage}
               resizeMode="contain"
             />
-            <TouchableOpacity style={styles.settingsButton}>
+            <TouchableOpacity 
+              style={styles.settingsButton}
+              onPress={() => setShowSettingsMenu(true)}
+            >
               <Ionicons name="settings-outline" size={22} color="#64748B" />
             </TouchableOpacity>
           </View>
