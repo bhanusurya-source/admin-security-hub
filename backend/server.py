@@ -54,7 +54,9 @@ if AZURE_FACE_API_KEY and AZURE_FACE_ENDPOINT:
         logging.error(f"Failed to initialize Azure Face API: {e}")
 
 # Security
-SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'communidy-secret-key-change-in-production')
+SECRET_KEY = os.environ.get('JWT_SECRET_KEY')
+if not SECRET_KEY:
+    raise RuntimeError("JWT_SECRET_KEY environment variable must be set")
 ALGORITHM = "HS256"
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 security = HTTPBearer()
