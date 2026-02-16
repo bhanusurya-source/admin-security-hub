@@ -781,6 +781,19 @@ async def enroll_user(request: EnrollmentRequest):
         
         face_id = face_result["face_id"]
         quality_score = face_result["quality_score"]
+        face_rectangle = face_result.get("rectangle")
+        
+        # Perform enhanced liveness/anti-spoofing checks
+        liveness_result = await perform_liveness_check(image_bytes, face_rectangle)
+        
+        if not liveness_result["passed"]:
+            # Log the failed attempt
+            logger.warning(f"Liveness check failed for enrollment: {liveness_result['issues']}")
+            recommendation = liveness_result.get("recommendation", "Please take a clear, live photo.")
+            raise HTTPException(
+                status_code=400, 
+                detail=f"LIVENESS_FAILED: {recommendation}"
+            )
         
         # Create user
         user = User(
