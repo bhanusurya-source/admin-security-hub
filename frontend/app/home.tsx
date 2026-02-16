@@ -6,7 +6,10 @@ import {
   TouchableOpacity, 
   Platform, 
   ScrollView, 
-  Image 
+  Image,
+  Modal,
+  Alert,
+  BackHandler
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
