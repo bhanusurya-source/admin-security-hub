@@ -606,4 +606,45 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#94A3B8',
   },
+
+  // SETTINGS MENU MODAL
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  settingsMenuContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    width: '80%',
+    maxWidth: 320,
+    ...cardShadow,
+  },
+  settingsMenuHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+  },
+  settingsMenuTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  settingsMenuDivider: {
+    height: 1,
+    backgroundColor: '#E5E7EB',
+  },
+  settingsMenuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    gap: 12,
+  },
+  settingsMenuItemText: {
+    fontSize: 16,
+    color: '#1E293B',
+    fontWeight: '500',
+  },
 });
