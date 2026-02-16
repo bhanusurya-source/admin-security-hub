@@ -270,6 +270,43 @@ export default function Home() {
           <Text style={styles.footerVersion}>v2.0 | 2026 | DataDice Technologies Pvt. Ltd.</Text>
         </View>
       </ScrollView>
+
+      {/* SETTINGS MENU MODAL */}
+      <Modal
+        visible={showSettingsMenu}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowSettingsMenu(false)}
+      >
+        <TouchableOpacity 
+          style={styles.modalOverlay} 
+          activeOpacity={1}
+          onPress={() => setShowSettingsMenu(false)}
+        >
+          <View style={styles.settingsMenuContainer}>
+            <View style={styles.settingsMenuHeader}>
+              <Text style={styles.settingsMenuTitle}>Settings</Text>
+              <TouchableOpacity onPress={() => setShowSettingsMenu(false)}>
+                <Ionicons name="close" size={24} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.settingsMenuDivider} />
+
+            {isLoggedIn && (
+              <TouchableOpacity style={styles.settingsMenuItem} onPress={handleLogout}>
+                <Ionicons name="log-out-outline" size={22} color="#64748B" />
+                <Text style={styles.settingsMenuItemText}>Logout</Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity style={styles.settingsMenuItem} onPress={handleExitApp}>
+              <Ionicons name="exit-outline" size={22} color="#EF4444" />
+              <Text style={[styles.settingsMenuItemText, { color: '#EF4444' }]}>Exit Application</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </SafeAreaView>
   );
 }
