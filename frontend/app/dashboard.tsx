@@ -220,6 +220,18 @@ export default function Dashboard() {
                 </Text>
               </View>
             </View>
+
+            {/* Admin Panel Button - Only visible for Admin users */}
+            {profile.role === 'Admin' && (
+              <TouchableOpacity 
+                style={styles.adminPanelButton}
+                onPress={() => router.push('/security')}
+              >
+                <Ionicons name="shield" size={20} color="#fff" />
+                <Text style={styles.adminPanelButtonText}>Admin Panel</Text>
+                <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.8)" />
+              </TouchableOpacity>
+            )}
           </View>
         )}
 
