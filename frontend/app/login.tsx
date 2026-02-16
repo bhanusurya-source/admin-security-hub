@@ -127,6 +127,20 @@ export default function Login() {
             },
           ]
         );
+      } else if (errorMessage.includes('LIVENESS_FAILED')) {
+        // Handle liveness check failure
+        const recommendation = errorMessage.replace('LIVENESS_FAILED: ', '');
+        setCameraActive(false);
+        Alert.alert(
+          'Image Quality Issue',
+          `${recommendation}\n\nFor best results:\n• Ensure good lighting\n• Hold device steady\n• Take a live selfie`,
+          [
+            {
+              text: 'Try Again',
+              onPress: () => setCameraActive(true),
+            },
+          ]
+        );
       } else {
         Alert.alert('Error', errorMessage);
         setCameraActive(false);
