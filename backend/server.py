@@ -889,7 +889,30 @@ async def verify_face(request: LoginRequest):
             raise HTTPException(status_code=400, detail=input_face_result["error"])
         
         input_face_id = input_face_result["face_id"]
+        face_rectangle = input_face_result.get("rectangle")
         device_hash = hash_device_id(request.device_hash)
+        
+        # Perform enhanced liveness/anti-spoofing checks
+        liveness_result = await perform_liveness_check(image_bytes, face_rectangle)
+        
+        if not liveness_result["passed"]:
+            logger.warning(f"Liveness check failed for login: {liveness_result['issues']}")
+            recommendation = liveness_result.get("recommendation", "Please take a clear, live photo.")
+            
+            # Log the failed attempt
+            await log_auth_attempt(
+                user_id=None,
+                phone=request.phone,
+                method=AuthMethod.FRT,
+                device_hash=device_hash,
+                result="failure",
+                reason=f"Liveness check failed: {', '.join(liveness_result['issues'])}"
+            )
+            
+            raise HTTPException(
+                status_code=400, 
+                detail=f"LIVENESS_FAILED: {recommendation}"
+            )
         
         # Find all active users with face templates
         users = await db.users.find({"status": "approved"}).to_list(10000)
