@@ -770,6 +770,18 @@ async def verify_otp(request: OTPVerifyRequest):
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
         
+        # Check if user account is pending approval
+        if user.get("status") == "pending":
+            await log_auth_attempt(
+                user_id=user["id"],
+                phone=request.phone,
+                method=AuthMethod.OTP,
+                device_hash=hash_device_id(request.device_hash),
+                result="failure",
+                reason="Account pending approval"
+            )
+            raise HTTPException(status_code=403, detail="PENDING_APPROVAL: Your account is awaiting admin approval. Please wait for approval before logging in.")
+        
         device_hash = hash_device_id(request.device_hash)
         
         # Check/register device
