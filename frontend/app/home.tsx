@@ -1,22 +1,44 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, Platform, BackHandler, ScrollView, Image } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  TouchableOpacity, 
+  Platform, 
+  ScrollView, 
+  Image 
+} from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Logo URLs
+// Logo URL
 const COMMUNIDY_LOGO = 'https://customer-assets.emergentagent.com/job_0732d7ad-fac7-49c3-91f2-f038f51552d6/artifacts/ey3wmsre_CommunIDy_New%20Logo.JPG';
-const COMMUNIDY_TAGLINE = 'https://customer-assets.emergentagent.com/job_0732d7ad-fac7-49c3-91f2-f038f51552d6/artifacts/e6yg34m1_CommunIDy_tagline.PNG';
-const DATADICE_LOGO = 'https://customer-assets.emergentagent.com/job_0732d7ad-fac7-49c3-91f2-f038f51552d6/artifacts/t7hrjrru_DataDice_Logo.png';
 
 // Platform-specific shadow styles
-const shadowStyle = Platform.select({
+const cardShadow = Platform.select({
+  ios: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+  },
+  android: {
+    elevation: 6,
+  },
+  web: {
+    boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)',
+  },
+  default: {},
+});
+
+const lightShadow = Platform.select({
   ios: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
-    shadowRadius: 6,
+    shadowRadius: 8,
   },
   android: {
     elevation: 3,
@@ -29,39 +51,30 @@ const shadowStyle = Platform.select({
 
 export default function Home() {
   const router = useRouter();
-  const [userRole, setUserRole] = React.useState(null);
-  const [showMvpGuide, setShowMvpGuide] = useState(false);
+  const [userStatus, setUserStatus] = useState<'none' | 'pending' | 'approved'>('none');
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  const checkUserRole = React.useCallback(async () => {
-    const role = await AsyncStorage.getItem('user_role');
-    setUserRole(role);
+  useEffect(() => {
+    checkUserStatus();
   }, []);
 
-  React.useEffect(() => {
-    checkUserRole();
-  }, [checkUserRole]);
-
-  const handleExit = () => {
-    Alert.alert(
-      'Exit Application',
-      'Are you sure you want to exit?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Exit', 
-          style: 'destructive', 
-          onPress: () => {
-            if (Platform.OS === 'android') {
-              BackHandler.exitApp();
-            } else if (Platform.OS === 'ios') {
-              Alert.alert('Exit', 'Press home button to exit the app');
-            } else {
-              Alert.alert('Exit', 'Please close the browser tab to exit');
-            }
-          }
-        }
-      ]
-    );
+  const checkUserStatus = async () => {
+    try {
+      const status = await AsyncStorage.getItem('user_status');
+      const token = await AsyncStorage.getItem('access_token');
+      
+      if (status === 'pending') {
+        setUserStatus('pending');
+      } else if (status === 'approved') {
+        setUserStatus('approved');
+      }
+      
+      if (token) {
+        setIsLoggedIn(true);
+      }
+    } catch (error) {
+      console.log('Error checking user status:', error);
+    }
   };
 
   return (
@@ -71,170 +84,140 @@ export default function Home() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header with Logos */}
-        <View style={styles.headerRow}>
-          <Image 
-            source={{ uri: COMMUNIDY_LOGO }} 
-            style={styles.logoImage}
-            resizeMode="contain"
-          />
-          <Image 
-            source={{ uri: COMMUNIDY_TAGLINE }} 
-            style={styles.taglineImage}
-            resizeMode="contain"
-          />
-          <Image 
-            source={{ uri: DATADICE_LOGO }} 
-            style={styles.logoImage}
-            resizeMode="contain"
-          />
-        </View>
-
-        {/* MVP Guide Card */}
-        <TouchableOpacity 
-          style={styles.mvpGuideCard}
-          onPress={() => setShowMvpGuide(!showMvpGuide)}
-          activeOpacity={0.8}
-        >
-          <View style={styles.mvpGuideHeader}>
-            <View style={styles.mvpGuideHeaderLeft}>
-              <Ionicons name="information-circle" size={20} color="#1E40AF" />
-              <Text style={styles.mvpGuideTitle}>MVP Guide</Text>
-            </View>
-            <Ionicons 
-              name={showMvpGuide ? "chevron-up" : "chevron-down"} 
-              size={18} 
-              color="#1E40AF" 
+        {/* Header Section */}
+        <View style={styles.header}>
+          <View style={styles.topBar}>
+            <Image 
+              source={{ uri: COMMUNIDY_LOGO }} 
+              style={styles.logo}
+              resizeMode="contain"
             />
+            <TouchableOpacity style={styles.settingsButton}>
+              <Ionicons name="settings-outline" size={24} color="#64748B" />
+            </TouchableOpacity>
           </View>
           
-          {showMvpGuide && (
-            <View style={styles.mvpGuideContent}>
-              <Text style={styles.mvpSectionTitle}>Key Features</Text>
-              <Text style={styles.mvpText}>• Facial Recognition–based secure login</Text>
-              <Text style={styles.mvpText}>• Admin-approved user enrolment</Text>
-              <Text style={styles.mvpText}>• Personal User Dashboard</Text>
-              
-              <Text style={styles.mvpSectionTitle}>How to Test</Text>
-              <Text style={styles.mvpText}>1. Enroll with your facial image</Text>
-              <Text style={styles.mvpText}>2. Wait for Admin approval</Text>
-              <Text style={styles.mvpText}>3. Login via Face authentication</Text>
-              <Text style={styles.mvpText}>4. View profile in User Dashboard</Text>
-              
-              <View style={styles.mvpNote}>
-                <Ionicons name="alert-circle" size={14} color="#92400E" />
-                <Text style={styles.mvpNoteText}>
-                  This is MVP version. Your feedback shapes the final product!
+          <Text style={styles.tagline}>Smart Identity. Secure Communities.</Text>
+          
+          <View style={styles.trustLine}>
+            <Ionicons name="shield-checkmark" size={14} color="#10B981" />
+            <Text style={styles.trustText}>Secure</Text>
+            <View style={styles.trustDot} />
+            <Ionicons name="lock-closed" size={14} color="#10B981" />
+            <Text style={styles.trustText}>Private</Text>
+            <View style={styles.trustDot} />
+            <Ionicons name="phone-portrait" size={14} color="#10B981" />
+            <Text style={styles.trustText}>Device Verified</Text>
+          </View>
+        </View>
+
+        {/* Primary Section - New Users */}
+        <Link href="/enroll" asChild>
+          <TouchableOpacity style={styles.primaryCard} activeOpacity={0.9}>
+            <View style={styles.primaryIconContainer}>
+              <Ionicons name="shield-checkmark" size={36} color="#fff" />
+            </View>
+            <View style={styles.primaryContent}>
+              <Text style={styles.primaryTitle}>Secure Face Enrollment</Text>
+              <Text style={styles.primarySubtitle}>
+                Register your identity securely in under 60 seconds.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={24} color="rgba(255,255,255,0.8)" />
+          </TouchableOpacity>
+        </Link>
+
+        {/* Secondary Section - Returning Users */}
+        <View style={styles.secondaryCard}>
+          <Link href="/login" asChild>
+            <TouchableOpacity style={styles.secondaryMain} activeOpacity={0.8}>
+              <View style={styles.secondaryIconContainer}>
+                <Ionicons name="scan" size={32} color="#2563EB" />
+              </View>
+              <View style={styles.secondaryContent}>
+                <Text style={styles.secondaryTitle}>Face Login</Text>
+                <Text style={styles.secondarySubtitle}>Fast. Contactless. Secure.</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={22} color="#64748B" />
+            </TouchableOpacity>
+          </Link>
+          
+          <Link href="/login?mode=otp" asChild>
+            <TouchableOpacity style={styles.otpLink}>
+              <Ionicons name="keypad-outline" size={16} color="#2563EB" />
+              <Text style={styles.otpLinkText}>Use OTP instead</Text>
+            </TouchableOpacity>
+          </Link>
+        </View>
+
+        {/* Dynamic Status Section */}
+        {userStatus === 'pending' && (
+          <View style={styles.statusCard}>
+            <View style={styles.statusIconContainer}>
+              <Ionicons name="hourglass-outline" size={24} color="#F59E0B" />
+            </View>
+            <Text style={styles.statusText}>Awaiting Admin Approval</Text>
+          </View>
+        )}
+
+        {userStatus === 'approved' && isLoggedIn && (
+          <Link href="/dashboard" asChild>
+            <TouchableOpacity style={styles.dashboardButton}>
+              <Ionicons name="grid-outline" size={20} color="#fff" />
+              <Text style={styles.dashboardButtonText}>View My Security Dashboard</Text>
+            </TouchableOpacity>
+          </Link>
+        )}
+
+        {/* Privacy Trust Section */}
+        <Link href="/privacy-faqs" asChild>
+          <TouchableOpacity style={styles.privacyCard} activeOpacity={0.8}>
+            <View style={styles.privacyHeader}>
+              <View style={styles.privacyIconContainer}>
+                <Ionicons name="eye-off" size={22} color="#059669" />
+              </View>
+              <View style={styles.privacyContent}>
+                <Text style={styles.privacyTitle}>How We Protect Your Face Data</Text>
+                <Text style={styles.privacySubtitle}>
+                  Encrypted templates. No raw image storage. Consent-based.
                 </Text>
               </View>
             </View>
-          )}
-        </TouchableOpacity>
+            <Ionicons name="chevron-forward" size={20} color="#64748B" />
+          </TouchableOpacity>
+        </Link>
 
-        {/* Main Actions Section */}
-        <View style={styles.sectionContainer}>
-          {/* Enrollment Button - Primary CTA */}
-          <Link href="/enroll" asChild>
-            <TouchableOpacity style={styles.enrollmentButton}>
-              <View style={styles.enrollmentContent}>
-                <View style={styles.enrollmentIconContainer}>
-                  <Ionicons name="person-add" size={28} color="#fff" />
-                </View>
-                <View style={styles.enrollmentTextContainer}>
-                  <Text style={styles.enrollmentText}>Enrollment</Text>
-                  <Text style={styles.enrollmentDesc}>with Facial Recognition</Text>
-                </View>
+        {/* MVP Feedback Section */}
+        <Link href="/feedback" asChild>
+          <TouchableOpacity style={styles.feedbackCard} activeOpacity={0.8}>
+            <View style={styles.mvpBadge}>
+              <Text style={styles.mvpBadgeText}>MVP Version</Text>
+            </View>
+            <View style={styles.feedbackHeader}>
+              <View style={styles.feedbackIconContainer}>
+                <Ionicons name="chatbubbles" size={22} color="#7C3AED" />
               </View>
-              <Ionicons name="chevron-forward" size={24} color="#fff" />
-            </TouchableOpacity>
-          </Link>
-
-          {/* Secondary Actions - 2 Column Grid */}
-          <View style={styles.gridContainer}>
-            <Link href="/login" asChild>
-              <TouchableOpacity style={styles.gridButton}>
-                <View style={styles.gridIconContainer}>
-                  <Ionicons name="scan" size={24} color="#2563EB" />
-                </View>
-                <Text style={styles.gridButtonText}>Login</Text>
-              </TouchableOpacity>
-            </Link>
-
-            <Link href="/dashboard" asChild>
-              <TouchableOpacity style={styles.gridButton}>
-                <View style={styles.gridIconContainer}>
-                  <Ionicons name="person-circle" size={24} color="#2563EB" />
-                </View>
-                <Text style={styles.gridButtonText}>Dashboard</Text>
-              </TouchableOpacity>
-            </Link>
-          </View>
-        </View>
-
-        {/* Additional Actions Section */}
-        <View style={styles.additionalSection}>
-          <Link href="/privacy-faqs" asChild>
-            <TouchableOpacity style={styles.infoButton}>
-              <View style={styles.infoButtonLeft}>
-                <View style={[styles.infoIconContainer, { backgroundColor: '#D1FAE5' }]}>
-                  <Ionicons name="shield-checkmark" size={20} color="#059669" />
-                </View>
-                <View>
-                  <Text style={styles.infoButtonTitle}>Data Privacy FAQs</Text>
-                  <Text style={styles.infoButtonSubtitle}>Your data security matters</Text>
-                </View>
+              <View style={styles.feedbackContent}>
+                <Text style={styles.feedbackTitle}>Help Improve CommunIDy</Text>
+                <Text style={styles.feedbackSubtitle}>
+                  Share your feedback and improve security.
+                </Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#64748B" />
-            </TouchableOpacity>
-          </Link>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#64748B" />
+          </TouchableOpacity>
+        </Link>
 
-          <Link href="/feedback" asChild>
-            <TouchableOpacity style={styles.infoButton}>
-              <View style={styles.infoButtonLeft}>
-                <View style={[styles.infoIconContainer, { backgroundColor: '#EDE9FE' }]}>
-                  <Ionicons name="chatbubble-ellipses" size={20} color="#7C3AED" />
-                </View>
-                <View>
-                  <Text style={styles.infoButtonTitle}>Feedback</Text>
-                  <Text style={styles.infoButtonSubtitle}>Help us improve CommunIDy</Text>
-                </View>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color="#64748B" />
-            </TouchableOpacity>
-          </Link>
-
-          {/* Admin Panel - Only visible for admins */}
-          {userRole === 'Admin' && (
-            <Link href="/security" asChild>
-              <TouchableOpacity style={styles.infoButton}>
-                <View style={styles.infoButtonLeft}>
-                  <View style={[styles.infoIconContainer, { backgroundColor: '#FEE2E2' }]}>
-                    <Ionicons name="settings" size={20} color="#DC2626" />
-                  </View>
-                  <View>
-                    <Text style={styles.infoButtonTitle}>Admin Panel</Text>
-                    <Text style={styles.infoButtonSubtitle}>Manage users & enrollments</Text>
-                  </View>
-                </View>
-                <Ionicons name="chevron-forward" size={20} color="#64748B" />
-              </TouchableOpacity>
-            </Link>
-          )}
-        </View>
-
-        {/* Exit Button */}
-        <TouchableOpacity 
-          style={styles.exitButton}
-          onPress={handleExit}
-        >
-          <Ionicons name="exit-outline" size={18} color="#EF4444" />
-          <Text style={styles.exitButtonText}>Exit Application</Text>
-        </TouchableOpacity>
-
-        {/* Footer */}
+        {/* Footer Section */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Secure • Private • Fast</Text>
-          <Text style={styles.versionText}>
+          <View style={styles.footerTrustIcons}>
+            <Text style={styles.footerTrustText}>GDPR-ready</Text>
+            <View style={styles.footerDot} />
+            <Text style={styles.footerTrustText}>Encrypted</Text>
+            <View style={styles.footerDot} />
+            <Text style={styles.footerTrustText}>Consent-based</Text>
+          </View>
+          <Text style={styles.footerVersion}>
             v2.0 | 2026 | DataDice Technologies Pvt. Ltd.
           </Text>
         </View>
@@ -252,214 +235,307 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
-    paddingTop: 12,
-    paddingBottom: 30,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 32,
   },
-  headerRow: {
+  
+  // Header Styles
+  header: {
+    marginBottom: 24,
+  },
+  topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
-    paddingHorizontal: 4,
+    marginBottom: 12,
   },
-  logoImage: {
+  logo: {
+    width: 56,
+    height: 56,
+  },
+  settingsButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...lightShadow,
+  },
+  tagline: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#1E293B',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  trustLine: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+  },
+  trustText: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  trustDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
+  },
+
+  // Primary Card Styles (Enrollment)
+  primaryCard: {
+    backgroundColor: '#2563EB',
+    borderRadius: 16,
+    padding: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 24,
+    minHeight: 64,
+    ...cardShadow,
+  },
+  primaryIconContainer: {
     width: 60,
     height: 60,
-  },
-  taglineImage: {
-    width: 140,
-    height: 45,
-  },
-  mvpGuideCard: {
-    backgroundColor: '#EFF6FF',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-  },
-  mvpGuideHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    borderRadius: 30,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
     alignItems: 'center',
+    marginRight: 16,
   },
-  mvpGuideHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  primaryContent: {
+    flex: 1,
   },
-  mvpGuideTitle: {
-    fontSize: 15,
+  primaryTitle: {
+    fontSize: 18,
     fontWeight: '700',
-    color: '#1E40AF',
-  },
-  mvpGuideContent: {
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#BFDBFE',
-  },
-  mvpSectionTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1E40AF',
-    marginTop: 8,
+    color: '#fff',
     marginBottom: 4,
   },
-  mvpText: {
-    fontSize: 12,
-    color: '#1E3A8A',
+  primarySubtitle: {
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.85)',
     lineHeight: 18,
-    marginLeft: 4,
   },
-  mvpNote: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-    marginTop: 12,
-    padding: 10,
-    backgroundColor: '#FEF3C7',
-    borderRadius: 8,
-  },
-  mvpNoteText: {
-    flex: 1,
-    fontSize: 11,
-    color: '#92400E',
-    fontStyle: 'italic',
-  },
-  sectionContainer: {
-    marginBottom: 16,
-  },
-  enrollmentButton: {
-    backgroundColor: '#2563EB',
-    paddingVertical: 18,
-    paddingHorizontal: 20,
+
+  // Secondary Card Styles (Login)
+  secondaryCard: {
+    backgroundColor: '#fff',
     borderRadius: 16,
+    marginBottom: 24,
+    ...cardShadow,
+  },
+  secondaryMain: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    ...shadowStyle,
+    padding: 18,
+    minHeight: 56,
   },
-  enrollmentContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  enrollmentIconContainer: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+  secondaryIconContainer: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#EFF6FF',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 14,
   },
-  enrollmentTextContainer: {
-    justifyContent: 'center',
-  },
-  enrollmentText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  enrollmentDesc: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 13,
-    marginTop: 2,
-  },
-  gridContainer: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  gridButton: {
+  secondaryContent: {
     flex: 1,
-    backgroundColor: '#fff',
-    paddingVertical: 20,
-    paddingHorizontal: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    ...shadowStyle,
   },
-  gridIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#EFF6FF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  gridButtonText: {
+  secondaryTitle: {
+    fontSize: 17,
+    fontWeight: '700',
     color: '#1E293B',
-    fontSize: 15,
+    marginBottom: 2,
+  },
+  secondarySubtitle: {
+    fontSize: 13,
+    color: '#64748B',
+  },
+  otpLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    gap: 6,
+  },
+  otpLinkText: {
+    fontSize: 14,
+    color: '#2563EB',
     fontWeight: '600',
   },
-  additionalSection: {
-    gap: 10,
-    marginBottom: 20,
-  },
-  infoButton: {
-    backgroundColor: '#fff',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+
+  // Status Card Styles
+  statusCard: {
+    backgroundColor: '#FEF3C7',
+    borderRadius: 16,
+    padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    marginBottom: 24,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    ...shadowStyle,
+    borderColor: '#FDE68A',
   },
-  infoButtonLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  infoIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  statusIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FEF9C3',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },
-  infoButtonTitle: {
-    color: '#1E293B',
+  statusText: {
     fontSize: 15,
     fontWeight: '600',
+    color: '#92400E',
   },
-  infoButtonSubtitle: {
-    color: '#64748B',
-    fontSize: 12,
-    marginTop: 1,
-  },
-  exitButton: {
+
+  // Dashboard Button Styles
+  dashboardButton: {
+    backgroundColor: '#059669',
+    borderRadius: 16,
+    padding: 18,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    marginBottom: 16,
+    marginBottom: 24,
+    gap: 10,
+    ...cardShadow,
   },
-  exitButtonText: {
-    color: '#EF4444',
-    fontSize: 14,
+  dashboardButtonText: {
+    fontSize: 16,
     fontWeight: '600',
+    color: '#fff',
   },
+
+  // Privacy Card Styles
+  privacyCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    ...lightShadow,
+  },
+  privacyHeader: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  privacyIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#D1FAE5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  privacyContent: {
+    flex: 1,
+  },
+  privacyTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1E293B',
+    marginBottom: 2,
+  },
+  privacySubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 16,
+  },
+
+  // Feedback Card Styles
+  feedbackCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 24,
+    position: 'relative',
+    ...lightShadow,
+  },
+  mvpBadge: {
+    position: 'absolute',
+    top: -8,
+    right: 16,
+    backgroundColor: '#7C3AED',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  mvpBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#fff',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  feedbackHeader: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  feedbackIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#EDE9FE',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  feedbackContent: {
+    flex: 1,
+  },
+  feedbackTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1E293B',
+    marginBottom: 2,
+  },
+  feedbackSubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 16,
+  },
+
+  // Footer Styles
   footer: {
     alignItems: 'center',
-    gap: 4,
+    paddingTop: 8,
   },
-  footerText: {
+  footerTrustIcons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  footerTrustText: {
+    fontSize: 12,
     color: '#64748B',
-    fontSize: 14,
     fontWeight: '500',
   },
-  versionText: {
-    color: '#94A3B8',
+  footerDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: '#CBD5E1',
+  },
+  footerVersion: {
     fontSize: 11,
+    color: '#94A3B8',
   },
 });
