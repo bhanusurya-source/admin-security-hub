@@ -57,6 +57,7 @@ export default function Home() {
   const router = useRouter();
   const [userStatus, setUserStatus] = useState<'none' | 'pending' | 'approved'>('none');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [showSettingsMenu, setShowSettingsMenu] = useState(false);
 
   useEffect(() => {
     checkUserStatus();
@@ -79,6 +80,54 @@ export default function Home() {
     } catch (error) {
       console.log('Error checking user status:', error);
     }
+  };
+
+  const handleExitApp = () => {
+    setShowSettingsMenu(false);
+    Alert.alert(
+      'Exit Application',
+      'Are you sure you want to exit?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Exit', 
+          style: 'destructive',
+          onPress: () => {
+            if (Platform.OS === 'android') {
+              BackHandler.exitApp();
+            } else {
+              // For iOS and web, show a message since we can't force close
+              Alert.alert('Info', 'Please use your device\'s home button to exit the app.');
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleLogout = async () => {
+    setShowSettingsMenu(false);
+    Alert.alert(
+      'Logout',
+      'Are you sure you want to logout?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Logout', 
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await AsyncStorage.multiRemove(['access_token', 'user_id', 'user_status', 'user_role']);
+              setIsLoggedIn(false);
+              setUserStatus('none');
+              router.replace('/');
+            } catch (error) {
+              console.log('Error logging out:', error);
+            }
+          }
+        }
+      ]
+    );
   };
 
   return (
