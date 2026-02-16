@@ -200,7 +200,18 @@ export default function Enroll() {
       }
     } catch (error: any) {
       const errorMessage = error.response?.data?.detail || 'Enrollment failed. Please try again.';
-      Alert.alert('Error', errorMessage);
+      
+      // Check if this is a liveness check failure
+      if (errorMessage.includes('LIVENESS_FAILED')) {
+        const recommendation = errorMessage.replace('LIVENESS_FAILED: ', '');
+        Alert.alert(
+          'Image Quality Issue',
+          `${recommendation}\n\nFor best results:\n• Ensure good lighting\n• Hold device steady\n• Take a live selfie (not from screen/photo)`,
+          [{ text: 'Try Again' }]
+        );
+      } else {
+        Alert.alert('Error', errorMessage);
+      }
     } finally {
       setLoading(false);
     }
