@@ -12,13 +12,14 @@ import uuid
 from datetime import datetime, timedelta
 import base64
 import io
-from PIL import Image
+from PIL import Image, ImageFilter, ImageStat
 from bson import ObjectId
 import hashlib
 import jwt
 from passlib.context import CryptContext
 import secrets
 import re
+import numpy as np
 
 # Azure Face API imports
 from azure.ai.vision.face import FaceClient
