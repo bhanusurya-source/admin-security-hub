@@ -593,6 +593,27 @@ async def verify_face(request: LoginRequest):
                     best_match = user
         
         if not best_match:
+            # Check if there's a pending user with this face
+            pending_users = await db.users.find({"status": "pending"}).to_list(10000)
+            for pending_user in pending_users:
+                template = await db.face_templates.find_one({"user_id": pending_user["id"]})
+                if not template or not template.get("face_encoding"):
+                    continue
+                stored_face_id = template["face_encoding"][0] if template["face_encoding"] else None
+                if not stored_face_id:
+                    continue
+                verification_result = await verify_faces_azure(input_face_id, stored_face_id)
+                if verification_result["success"] and verification_result["matched"] and verification_result["confidence"] > 70:
+                    await log_auth_attempt(
+                        user_id=pending_user["id"],
+                        phone=pending_user.get("phone"),
+                        method=AuthMethod.FRT,
+                        device_hash=device_hash,
+                        result="failure",
+                        reason="Account pending approval"
+                    )
+                    raise HTTPException(status_code=403, detail="PENDING_APPROVAL: Your account is awaiting admin approval. Please wait for approval before logging in.")
+            
             await log_auth_attempt(
                 user_id=None,
                 phone=request.phone,
