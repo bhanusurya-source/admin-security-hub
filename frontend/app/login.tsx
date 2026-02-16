@@ -113,8 +113,24 @@ export default function Login() {
       }
     } catch (error: any) {
       const errorMessage = error.response?.data?.detail || 'Face verification failed';
-      Alert.alert('Error', errorMessage);
-      setCameraActive(false);
+      
+      // Check if this is a pending approval error
+      if (errorMessage.includes('PENDING_APPROVAL')) {
+        setCameraActive(false);
+        Alert.alert(
+          'Account Pending Approval',
+          'Your enrollment is currently awaiting admin approval. You will be notified once your account has been approved.',
+          [
+            {
+              text: 'OK',
+              onPress: () => router.replace('/home'),
+            },
+          ]
+        );
+      } else {
+        Alert.alert('Error', errorMessage);
+        setCameraActive(false);
+      }
     }
   };
 
