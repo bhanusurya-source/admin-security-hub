@@ -267,6 +267,304 @@ def decode_base64_image(base64_string: str) -> bytes:
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Invalid image format: {str(e)}")
 
+# ==================== ENHANCED LIVENESS DETECTION ====================
+
+def calculate_blur_score(image: Image.Image) -> float:
+    """
+    Calculate blur score using Laplacian variance.
+    Higher score = sharper image (less blur).
+    Returns score from 0-100.
+    """
+    try:
+        # Convert to grayscale
+        gray = image.convert('L')
+        
+        # Apply Laplacian filter (edge detection)
+        laplacian = gray.filter(ImageFilter.FIND_EDGES)
+        
+        # Calculate variance of Laplacian
+        stat = ImageStat.Stat(laplacian)
+        variance = stat.var[0]
+        
+        # Normalize to 0-100 scale (typical variance ranges from 0 to ~5000+)
+        # A variance < 100 is typically very blurry
+        normalized_score = min(100, (variance / 50) * 100)
+        
+        return normalized_score
+    except Exception as e:
+        logger.error(f"Blur detection error: {str(e)}")
+        return 50.0  # Default middle score on error
+
+def calculate_brightness_score(image: Image.Image) -> dict:
+    """
+    Calculate brightness and contrast metrics.
+    Returns dict with brightness, contrast, and whether image is acceptable.
+    """
+    try:
+        # Convert to grayscale for analysis
+        gray = image.convert('L')
+        stat = ImageStat.Stat(gray)
+        
+        # Mean brightness (0-255)
+        brightness = stat.mean[0]
+        
+        # Standard deviation as contrast measure
+        contrast = stat.stddev[0]
+        
+        # Normalize to percentages
+        brightness_pct = (brightness / 255) * 100
+        contrast_pct = (contrast / 128) * 100  # 128 is max theoretical stddev
+        
+        # Check if acceptable (not too dark, not too bright, has good contrast)
+        is_acceptable = (
+            20 <= brightness_pct <= 85 and  # Not too dark or washed out
+            contrast_pct >= 15  # Has reasonable contrast
+        )
+        
+        return {
+            "brightness": round(brightness_pct, 2),
+            "contrast": round(contrast_pct, 2),
+            "is_acceptable": is_acceptable,
+            "issues": []
+        }
+    except Exception as e:
+        logger.error(f"Brightness analysis error: {str(e)}")
+        return {"brightness": 50, "contrast": 50, "is_acceptable": True, "issues": []}
+
+def detect_screen_patterns(image: Image.Image) -> dict:
+    """
+    Detect patterns that might indicate the image is of a screen or printed photo.
+    Checks for:
+    - Moire patterns (screen capture)
+    - Uniform edge patterns (printed photo borders)
+    - Color banding (low-quality displays)
+    Returns dict with detection results.
+    """
+    try:
+        # Resize for faster processing
+        small = image.resize((200, 200), Image.Resampling.LANCZOS)
+        
+        # Convert to numpy array for analysis
+        img_array = np.array(small.convert('RGB'))
+        
+        issues = []
+        risk_score = 0
+        
+        # Check 1: Color channel uniformity (screens often have distinct RGB patterns)
+        r_channel = img_array[:, :, 0].astype(float)
+        g_channel = img_array[:, :, 1].astype(float)
+        b_channel = img_array[:, :, 2].astype(float)
+        
+        # High frequency analysis for moire patterns
+        r_diff = np.abs(np.diff(r_channel, axis=1))
+        g_diff = np.abs(np.diff(g_channel, axis=1))
+        b_diff = np.abs(np.diff(b_channel, axis=1))
+        
+        # Check for periodic high-frequency patterns (moire)
+        r_freq_var = np.var(r_diff)
+        g_freq_var = np.var(g_diff)
+        b_freq_var = np.var(b_diff)
+        
+        avg_freq_var = (r_freq_var + g_freq_var + b_freq_var) / 3
+        
+        # Screens typically have higher frequency variance due to pixel patterns
+        if avg_freq_var > 2000:
+            issues.append("potential_screen_pattern")
+            risk_score += 25
+        
+        # Check 2: Edge uniformity (printed photos often have very uniform edges)
+        gray = small.convert('L')
+        edges = gray.filter(ImageFilter.FIND_EDGES)
+        edge_array = np.array(edges)
+        
+        # Check border regions for uniform edges (sign of printed photo)
+        border_size = 10
+        top_edge = edge_array[:border_size, :].mean()
+        bottom_edge = edge_array[-border_size:, :].mean()
+        left_edge = edge_array[:, :border_size].mean()
+        right_edge = edge_array[:, -border_size:].mean()
+        
+        edge_uniformity = np.std([top_edge, bottom_edge, left_edge, right_edge])
+        
+        # Very uniform edges might indicate a rectangular printed photo
+        if edge_uniformity < 5 and max(top_edge, bottom_edge, left_edge, right_edge) > 50:
+            issues.append("potential_printed_border")
+            risk_score += 20
+        
+        # Check 3: Color banding (low quality screens/prints)
+        unique_colors = len(np.unique(img_array.reshape(-1, 3), axis=0))
+        color_diversity = unique_colors / (200 * 200)  # Ratio of unique colors
+        
+        if color_diversity < 0.1:  # Less than 10% unique colors suggests banding
+            issues.append("low_color_diversity")
+            risk_score += 15
+        
+        # Check 4: Reflection patterns (screens often have reflections)
+        # Look for bright spots that might be reflections
+        gray_array = np.array(gray)
+        bright_pixels = np.sum(gray_array > 240) / gray_array.size
+        
+        if bright_pixels > 0.05:  # More than 5% very bright pixels
+            issues.append("potential_reflection")
+            risk_score += 10
+        
+        # Determine if likely spoofing attempt
+        is_suspicious = risk_score >= 35 or len(issues) >= 2
+        
+        return {
+            "risk_score": min(100, risk_score),
+            "issues": issues,
+            "is_suspicious": is_suspicious,
+            "details": {
+                "frequency_variance": round(avg_freq_var, 2),
+                "edge_uniformity": round(edge_uniformity, 2),
+                "color_diversity": round(color_diversity * 100, 2),
+                "bright_pixel_ratio": round(bright_pixels * 100, 2)
+            }
+        }
+    except Exception as e:
+        logger.error(f"Screen pattern detection error: {str(e)}")
+        return {"risk_score": 0, "issues": [], "is_suspicious": False, "details": {}}
+
+def check_face_size_ratio(image: Image.Image, face_rectangle: dict) -> dict:
+    """
+    Check if face size is appropriate relative to image size.
+    Too small = might be distant photo, too large = cropped from larger image.
+    """
+    try:
+        img_width, img_height = image.size
+        face_width = face_rectangle.get("width", 0)
+        face_height = face_rectangle.get("height", 0)
+        
+        img_area = img_width * img_height
+        face_area = face_width * face_height
+        
+        face_ratio = (face_area / img_area) * 100 if img_area > 0 else 0
+        
+        # Ideal face should be 5-40% of image area for a selfie
+        is_acceptable = 5 <= face_ratio <= 50
+        
+        issues = []
+        if face_ratio < 5:
+            issues.append("face_too_small")
+        elif face_ratio > 50:
+            issues.append("face_too_large")
+        
+        return {
+            "face_ratio": round(face_ratio, 2),
+            "is_acceptable": is_acceptable,
+            "issues": issues
+        }
+    except Exception as e:
+        logger.error(f"Face size ratio check error: {str(e)}")
+        return {"face_ratio": 20, "is_acceptable": True, "issues": []}
+
+async def perform_liveness_check(image_bytes: bytes, face_rectangle: dict = None) -> dict:
+    """
+    Perform comprehensive liveness/anti-spoofing checks on the image.
+    Returns a detailed assessment of whether the image appears to be a live capture.
+    """
+    try:
+        image = Image.open(io.BytesIO(image_bytes))
+        
+        # Perform all checks
+        blur_score = calculate_blur_score(image)
+        brightness_result = calculate_brightness_score(image)
+        screen_result = detect_screen_patterns(image)
+        
+        # Face size check if rectangle provided
+        face_size_result = None
+        if face_rectangle:
+            face_size_result = check_face_size_ratio(image, face_rectangle)
+        
+        # Aggregate results
+        all_issues = []
+        liveness_score = 100
+        
+        # Blur check (weight: 25%)
+        if blur_score < 30:
+            all_issues.append("image_too_blurry")
+            liveness_score -= 25
+        elif blur_score < 50:
+            all_issues.append("image_slightly_blurry")
+            liveness_score -= 10
+        
+        # Brightness check (weight: 20%)
+        if not brightness_result["is_acceptable"]:
+            if brightness_result["brightness"] < 20:
+                all_issues.append("image_too_dark")
+            elif brightness_result["brightness"] > 85:
+                all_issues.append("image_too_bright")
+            if brightness_result["contrast"] < 15:
+                all_issues.append("low_contrast")
+            liveness_score -= 20
+        
+        # Screen/print detection (weight: 35%)
+        if screen_result["is_suspicious"]:
+            all_issues.extend(screen_result["issues"])
+            liveness_score -= screen_result["risk_score"]
+        
+        # Face size check (weight: 20%)
+        if face_size_result and not face_size_result["is_acceptable"]:
+            all_issues.extend(face_size_result["issues"])
+            liveness_score -= 20
+        
+        # Ensure score is within bounds
+        liveness_score = max(0, min(100, liveness_score))
+        
+        # Determine overall result
+        passed = liveness_score >= 60 and not screen_result["is_suspicious"]
+        
+        return {
+            "passed": passed,
+            "liveness_score": liveness_score,
+            "issues": all_issues,
+            "details": {
+                "blur_score": round(blur_score, 2),
+                "brightness": brightness_result["brightness"],
+                "contrast": brightness_result["contrast"],
+                "screen_detection": screen_result,
+                "face_size": face_size_result
+            },
+            "recommendation": _get_liveness_recommendation(all_issues)
+        }
+    except Exception as e:
+        logger.error(f"Liveness check error: {str(e)}")
+        # Return passing result on error to not block legitimate users
+        return {
+            "passed": True,
+            "liveness_score": 70,
+            "issues": ["check_error"],
+            "details": {"error": str(e)},
+            "recommendation": None
+        }
+
+def _get_liveness_recommendation(issues: list) -> Optional[str]:
+    """Get user-friendly recommendation based on detected issues."""
+    if not issues:
+        return None
+    
+    recommendations = {
+        "image_too_blurry": "Please hold your device steady and ensure the camera is focused.",
+        "image_slightly_blurry": "Try to hold your device more steady for a clearer image.",
+        "image_too_dark": "Please move to a brighter area or turn on more lights.",
+        "image_too_bright": "There's too much light. Try moving away from direct light sources.",
+        "low_contrast": "Please ensure there's good lighting on your face.",
+        "potential_screen_pattern": "Please take a live photo instead of using an image from a screen.",
+        "potential_printed_border": "Please take a live selfie rather than photographing a printed image.",
+        "low_color_diversity": "Image quality is too low. Please use better lighting.",
+        "potential_reflection": "Please avoid reflections and glare in your image.",
+        "face_too_small": "Please move closer to the camera.",
+        "face_too_large": "Please move slightly away from the camera."
+    }
+    
+    # Return the first applicable recommendation
+    for issue in issues:
+        if issue in recommendations:
+            return recommendations[issue]
+    
+    return "Please ensure you're taking a clear, live photo in good lighting."
+
 async def detect_face_azure(image_bytes: bytes) -> dict:
     """Detect face using Azure Face API and return face ID with quality metrics"""
     if not face_client:
