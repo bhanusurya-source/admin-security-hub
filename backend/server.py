@@ -815,15 +815,28 @@ async def enroll_user(request: EnrollmentRequest):
         )
         await db.consent_records.insert_one(consent.dict())
         
-        # Store face template with Azure Face ID
+        # Store face template with Azure Face ID and liveness result
         template = FaceTemplate(
             user_id=user.id,
             face_encoding=[face_id],  # Store face_id as single-item list for compatibility
             consent_record_id=consent.id,
             quality_score=quality_score,
-            liveness_passed=request.liveness_check_passed
+            liveness_passed=liveness_result["passed"]
         )
         await db.face_templates.insert_one(template.dict())
+        
+        # Store liveness check details for audit
+        liveness_record = {
+            "id": str(uuid.uuid4()),
+            "user_id": user.id,
+            "check_type": "enrollment",
+            "passed": liveness_result["passed"],
+            "liveness_score": liveness_result["liveness_score"],
+            "issues": liveness_result["issues"],
+            "details": liveness_result["details"],
+            "timestamp": datetime.utcnow()
+        }
+        await db.liveness_checks.insert_one(liveness_record)
         
         # Register device
         device = Device(
