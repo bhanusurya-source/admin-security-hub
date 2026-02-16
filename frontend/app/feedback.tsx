@@ -220,7 +220,10 @@ export default function Feedback() {
       <Text style={styles.sectionTitle}>Ease of Use</Text>
       <Text style={styles.sectionQuestion}>How easy was the app to use?</Text>
       <View style={styles.scaleContainer}>
-        <Text style={styles.scaleLabel}>Very Difficult</Text>
+        <View style={styles.scaleLabelsRow}>
+          <Text style={styles.scaleLabelLeft}>Very Difficult</Text>
+          <Text style={styles.scaleLabelRight}>Very Easy</Text>
+        </View>
         <View style={styles.scaleButtons}>
           {[1, 2, 3, 4, 5].map((num) => (
             <TouchableOpacity
@@ -238,7 +241,6 @@ export default function Feedback() {
             </TouchableOpacity>
           ))}
         </View>
-        <Text style={styles.scaleLabel}>Very Easy</Text>
       </View>
     </View>
   );
