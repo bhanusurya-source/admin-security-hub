@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 import io
 
 # Configuration - Using the backend URL from review request
-BASE_URL = "https://community-security.preview.emergentagent.com/api"
+BASE_URL = "https://admin-security-hub-2.preview.emergentagent.com/api"
 TIMEOUT = 30
 
 def create_realistic_face_image():
