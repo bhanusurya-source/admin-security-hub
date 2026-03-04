@@ -18,7 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Logo URLs
 const COMMUNIDY_LOGO = 'https://customer-assets.emergentagent.com/job_0732d7ad-fac7-49c3-91f2-f038f51552d6/artifacts/ey3wmsre_CommunIDy_New%20Logo.JPG';
-const COMMUNIDY_TAGLINE_IMAGE = 'https://customer-assets.emergentagent.com/job_0732d7ad-fac7-49c3-91f2-f038f51552d6/artifacts/n05lyxxb_CommunIDy_tagline.PNG';
+const COMMUNIDY_TAGLINE_IMAGE = 'https://customer-assets.emergentagent.com/job_91fa7d86-fb02-43d6-a442-1eb047e923fe/artifacts/4l69a5vo_CommunIDy_Logo.jpeg';
 
 // Platform-specific shadow styles
 const cardShadow = Platform.select({
