@@ -17,6 +17,10 @@ export default function Welcome() {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
 
+  const navigateToHome = () => {
+    router.replace('/home');
+  };
+
   useEffect(() => {
     // Fade in animation
     Animated.parallel([
@@ -40,10 +44,6 @@ export default function Welcome() {
 
     return () => clearTimeout(timer);
   }, []);
-
-  const navigateToHome = () => {
-    router.replace('/home');
-  };
 
   return (
     <View style={styles.container}>

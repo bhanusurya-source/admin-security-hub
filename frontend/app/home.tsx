@@ -59,10 +59,6 @@ export default function Home() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
 
-  useEffect(() => {
-    checkUserStatus();
-  }, []);
-
   const checkUserStatus = async () => {
     try {
       const status = await AsyncStorage.getItem('user_status');
@@ -81,6 +77,10 @@ export default function Home() {
       console.log('Error checking user status:', error);
     }
   };
+
+  useEffect(() => {
+    checkUserStatus();
+  }, []);
 
   const handleExitApp = () => {
     setShowSettingsMenu(false);
