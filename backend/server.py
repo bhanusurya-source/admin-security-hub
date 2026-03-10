@@ -571,28 +571,67 @@ async def detect_face_azure(image_bytes: bytes) -> dict:
         raise HTTPException(status_code=503, detail="Azure Face API not configured")
     
     try:
-        # Call Azure Face API to detect faces
-        detected_faces = face_client.detect(
-            image_content=image_bytes,
-            detection_model=FaceDetectionModel.DETECTION03,
-            recognition_model=FaceRecognitionModel.RECOGNITION04,
-            return_face_id=True,
-            return_face_attributes=[FaceAttributeTypeDetection03.QUALITY_FOR_RECOGNITION],
-            face_id_time_to_live=86400  # 24 hours
-        )
+        detected_faces = None
+        quality = "medium"  # Default quality
+        
+        # Try detection with quality attributes first
+        try:
+            detected_faces = face_client.detect(
+                image_content=image_bytes,
+                detection_model=FaceDetectionModel.DETECTION03,
+                recognition_model=FaceRecognitionModel.RECOGNITION04,
+                return_face_id=True,
+                return_face_attributes=[FaceAttributeTypeDetection03.QUALITY_FOR_RECOGNITION],
+                face_id_time_to_live=86400  # 24 hours
+            )
+        except Exception as e:
+            error_str = str(e).upper()
+            logger.warning(f"Detection with quality failed: {str(e)}")
+            
+            # If quality check causes the error, retry without quality attributes
+            if "QUALITY" in error_str or "ATTRIBUTE" in error_str:
+                logger.info("Retrying face detection without quality attributes...")
+                try:
+                    detected_faces = face_client.detect(
+                        image_content=image_bytes,
+                        detection_model=FaceDetectionModel.DETECTION03,
+                        recognition_model=FaceRecognitionModel.RECOGNITION04,
+                        return_face_id=True,
+                        face_id_time_to_live=86400
+                    )
+                except Exception as retry_error:
+                    logger.error(f"Retry also failed: {str(retry_error)}")
+                    raise retry_error
+            else:
+                raise e
         
         if not detected_faces:
-            return {"success": False, "error": "No face detected in image"}
+            return {
+                "success": False, 
+                "error": "No face detected in image. Please ensure your face is clearly visible, well-lit, and facing the camera."
+            }
         
         if len(detected_faces) > 1:
-            return {"success": False, "error": "Multiple faces detected. Please ensure only one face is visible."}
+            return {
+                "success": False, 
+                "error": "Multiple faces detected. Please ensure only one face is visible in the frame."
+            }
         
         face = detected_faces[0]
-        quality = str(face.face_attributes.quality_for_recognition).lower() if face.face_attributes else "medium"
+        
+        # Safely get quality attribute if available
+        if face.face_attributes and hasattr(face.face_attributes, 'quality_for_recognition'):
+            try:
+                quality = str(face.face_attributes.quality_for_recognition).lower()
+            except Exception:
+                quality = "medium"
         
         # Map quality to score
         quality_scores = {"high": 95.0, "medium": 75.0, "low": 45.0}
         quality_score = quality_scores.get(quality, 75.0)
+        
+        # Log success for debugging
+        logger.info(f"Face detected successfully - Quality: {quality}, Score: {quality_score}")
         
         return {
             "success": True,
@@ -607,8 +646,41 @@ async def detect_face_azure(image_bytes: bytes) -> dict:
             }
         }
     except Exception as e:
-        logger.error(f"Azure Face detection error: {str(e)}")
-        return {"success": False, "error": f"Face detection failed: {str(e)}"}
+        error_message = str(e)
+        error_upper = error_message.upper()
+        logger.error(f"Azure Face detection error: {error_message}")
+        
+        # Provide user-friendly error messages based on common issues
+        if "QUALITY" in error_upper or "RECOGNITION" in error_upper:
+            return {
+                "success": False, 
+                "error": "Image quality is insufficient. Please ensure: good lighting, hold device steady, face the camera directly, and avoid shadows on your face."
+            }
+        elif "NO FACE" in error_upper or "FACE NOT FOUND" in error_upper or "NOT DETECTED" in error_upper:
+            return {
+                "success": False, 
+                "error": "No face detected. Please ensure your face is clearly visible in the frame."
+            }
+        elif "MULTIPLE" in error_upper:
+            return {
+                "success": False, 
+                "error": "Multiple faces detected. Please ensure only you are in the frame."
+            }
+        elif "TIMEOUT" in error_upper or "CONNECTION" in error_upper:
+            return {
+                "success": False, 
+                "error": "Connection issue. Please check your internet and try again."
+            }
+        elif "401" in error_message or "UNAUTHORIZED" in error_upper:
+            return {
+                "success": False, 
+                "error": "Service configuration issue. Please contact support."
+            }
+        else:
+            return {
+                "success": False, 
+                "error": "Face detection failed. Please try again with better lighting and positioning."
+            }
 
 async def verify_faces_azure(face_id1: str, face_id2: str) -> dict:
     """Verify if two faces belong to the same person using Azure Face API"""
