@@ -58,6 +58,7 @@ export default function Home() {
   const [userStatus, setUserStatus] = useState<'none' | 'pending' | 'approved'>('none');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
+  const [showMvpGuide, setShowMvpGuide] = useState(false);
 
   const checkUserStatus = async () => {
     try {
@@ -173,6 +174,76 @@ export default function Home() {
         <View style={styles.trustSignal}>
           <Ionicons name="lock-closed" size={14} color="#2563EB" />
           <Text style={styles.trustText}>Secure • Private • Device Verified</Text>
+        </View>
+
+        {/* COLLAPSIBLE MVP TESTING GUIDE - Above Enrollment */}
+        <View style={styles.mvpGuideContainer}>
+          <TouchableOpacity 
+            style={styles.mvpGuideHeader}
+            onPress={() => setShowMvpGuide(!showMvpGuide)}
+            activeOpacity={0.7}
+          >
+            <View style={styles.mvpGuideHeaderLeft}>
+              <Ionicons name="flask-outline" size={20} color="#7C3AED" />
+              <Text style={styles.mvpGuideTitle}>MVP Testing Guide</Text>
+            </View>
+            <Ionicons 
+              name={showMvpGuide ? "chevron-up" : "chevron-down"} 
+              size={20} 
+              color="#64748B" 
+            />
+          </TouchableOpacity>
+          
+          {showMvpGuide && (
+            <View style={styles.mvpGuideContent}>
+              <View style={styles.mvpGuideItem}>
+                <View style={styles.mvpGuideNumber}>
+                  <Text style={styles.mvpGuideNumberText}>1</Text>
+                </View>
+                <View style={styles.mvpGuideTextContainer}>
+                  <Text style={styles.mvpGuideItemTitle}>Enroll Your Face</Text>
+                  <Text style={styles.mvpGuideItemDesc}>Register using the "Secure Face Enrollment" button. Take a clear selfie in good lighting.</Text>
+                </View>
+              </View>
+              
+              <View style={styles.mvpGuideItem}>
+                <View style={styles.mvpGuideNumber}>
+                  <Text style={styles.mvpGuideNumberText}>2</Text>
+                </View>
+                <View style={styles.mvpGuideTextContainer}>
+                  <Text style={styles.mvpGuideItemTitle}>Wait for Approval</Text>
+                  <Text style={styles.mvpGuideItemDesc}>Admin will review and approve your enrollment. You'll be notified once approved.</Text>
+                </View>
+              </View>
+              
+              <View style={styles.mvpGuideItem}>
+                <View style={styles.mvpGuideNumber}>
+                  <Text style={styles.mvpGuideNumberText}>3</Text>
+                </View>
+                <View style={styles.mvpGuideTextContainer}>
+                  <Text style={styles.mvpGuideItemTitle}>Login with Face</Text>
+                  <Text style={styles.mvpGuideItemDesc}>Once approved, use "Face Login" to authenticate. Our AI verifies your identity in seconds.</Text>
+                </View>
+              </View>
+              
+              <View style={styles.mvpGuideItem}>
+                <View style={styles.mvpGuideNumber}>
+                  <Text style={styles.mvpGuideNumberText}>4</Text>
+                </View>
+                <View style={styles.mvpGuideTextContainer}>
+                  <Text style={styles.mvpGuideItemTitle}>Share Feedback</Text>
+                  <Text style={styles.mvpGuideItemDesc}>Help us improve! Use the feedback form to share your experience and suggestions.</Text>
+                </View>
+              </View>
+              
+              <View style={styles.mvpGuideNote}>
+                <Ionicons name="information-circle" size={16} color="#2563EB" />
+                <Text style={styles.mvpGuideNoteText}>
+                  This is an MVP version. Some features may be limited. Your feedback helps shape the final product!
+                </Text>
+              </View>
+            </View>
+          )}
         </View>
 
         {/* ENROLLMENT SECTION - Visually Dominant */}
@@ -378,7 +449,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
     gap: 6,
   },
   trustText: {
@@ -395,7 +466,7 @@ const styles = StyleSheet.create({
     padding: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 12,
     ...cardShadow,
   },
   enrollmentIcon: {
@@ -426,7 +497,7 @@ const styles = StyleSheet.create({
   loginCard: {
     backgroundColor: '#fff',
     borderRadius: 16,
-    marginBottom: 20,
+    marginBottom: 12,
     ...lightShadow,
   },
   loginMain: {
@@ -500,7 +571,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: 12,
     gap: 8,
     ...lightShadow,
   },
@@ -550,7 +621,7 @@ const styles = StyleSheet.create({
     padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
     position: 'relative',
     ...lightShadow,
   },
@@ -646,5 +717,84 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#1E293B',
     fontWeight: '500',
+  },
+
+  // MVP GUIDE STYLES
+  mvpGuideContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    marginBottom: 12,
+    ...lightShadow,
+    overflow: 'hidden',
+  },
+  mvpGuideHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+  },
+  mvpGuideHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  mvpGuideTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  mvpGuideContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  mvpGuideItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingTop: 14,
+    gap: 12,
+  },
+  mvpGuideNumber: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#EEF2FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  mvpGuideNumberText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#7C3AED',
+  },
+  mvpGuideTextContainer: {
+    flex: 1,
+  },
+  mvpGuideItemTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1E293B',
+    marginBottom: 2,
+  },
+  mvpGuideItemDesc: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 18,
+  },
+  mvpGuideNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#EFF6FF',
+    padding: 12,
+    borderRadius: 10,
+    marginTop: 16,
+    gap: 8,
+  },
+  mvpGuideNoteText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#1E40AF',
+    lineHeight: 18,
   },
 });
