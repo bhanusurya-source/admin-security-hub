@@ -676,6 +676,11 @@ async def detect_face_azure(image_bytes: bytes) -> dict:
                 "success": False, 
                 "error": "Service configuration issue. Please contact support."
             }
+        elif "UNSUPPORTEDFEATURE" in error_upper or "IDENTIFICATION" in error_upper or "VERIFICATION" in error_upper or "APPROVAL" in error_upper:
+            return {
+                "success": False, 
+                "error": "Face recognition service is pending activation. Please use OTP login for now."
+            }
         else:
             return {
                 "success": False, 

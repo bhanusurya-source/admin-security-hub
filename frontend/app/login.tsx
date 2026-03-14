@@ -141,6 +141,24 @@ export default function Login() {
             },
           ]
         );
+      } else if (errorMessage.includes('pending activation') || errorMessage.includes('use OTP')) {
+        // Handle face recognition service pending activation
+        setCameraActive(false);
+        Alert.alert(
+          'Face Login Temporarily Unavailable',
+          'Face recognition service is being activated. Please use OTP login for now.',
+          [
+            {
+              text: 'Use OTP Login',
+              onPress: () => setAuthMethod('otp'),
+            },
+            {
+              text: 'Cancel',
+              style: 'cancel',
+              onPress: () => router.replace('/home'),
+            },
+          ]
+        );
       } else {
         Alert.alert('Error', errorMessage);
         setCameraActive(false);
