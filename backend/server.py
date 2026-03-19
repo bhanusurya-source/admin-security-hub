@@ -101,7 +101,8 @@ class ConsentRecord(BaseModel):
 class FaceTemplate(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     user_id: str
-    face_encoding: List[float]
+    azure_face_id: Optional[str] = None  # Azure Face API face_id (UUID string)
+    face_encoding: Optional[List[float]] = None  # Legacy field for backward compatibility
     consent_record_id: str
     quality_score: Optional[float] = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
@@ -895,7 +896,7 @@ async def enroll_user(request: EnrollmentRequest):
         # Store face template with Azure Face ID and liveness result
         template = FaceTemplate(
             user_id=user.id,
-            face_encoding=[face_id],  # Store face_id as single-item list for compatibility
+            azure_face_id=face_id,  # Store Azure face_id as string
             consent_record_id=consent.id,
             quality_score=quality_score,
             liveness_passed=liveness_result["passed"]
@@ -998,13 +999,17 @@ async def verify_face(request: LoginRequest):
         best_confidence = 0.0
         
         for user in users:
-            # Get user's face template (contains stored face_id)
+            # Get user's face template (contains stored Azure face_id)
             template = await db.face_templates.find_one({"user_id": user["id"]})
-            if not template or not template.get("face_encoding"):
+            if not template:
                 continue
             
-            # Extract stored face_id (stored as first element in face_encoding list)
-            stored_face_id = template["face_encoding"][0] if template["face_encoding"] else None
+            # Extract stored face_id from azure_face_id field (new) or face_encoding (legacy)
+            stored_face_id = template.get("azure_face_id")
+            if not stored_face_id and template.get("face_encoding"):
+                # Legacy support: face_encoding was stored as list with face_id as first element
+                stored_face_id = template["face_encoding"][0] if isinstance(template["face_encoding"], list) and template["face_encoding"] else None
+            
             if not stored_face_id:
                 continue
             
@@ -1022,11 +1027,17 @@ async def verify_face(request: LoginRequest):
             pending_users = await db.users.find({"status": "pending"}).to_list(10000)
             for pending_user in pending_users:
                 template = await db.face_templates.find_one({"user_id": pending_user["id"]})
-                if not template or not template.get("face_encoding"):
+                if not template:
                     continue
-                stored_face_id = template["face_encoding"][0] if template["face_encoding"] else None
+                
+                # Extract stored face_id from azure_face_id field (new) or face_encoding (legacy)
+                stored_face_id = template.get("azure_face_id")
+                if not stored_face_id and template.get("face_encoding"):
+                    stored_face_id = template["face_encoding"][0] if isinstance(template["face_encoding"], list) and template["face_encoding"] else None
+                
                 if not stored_face_id:
                     continue
+                    
                 verification_result = await verify_faces_azure(input_face_id, stored_face_id)
                 if verification_result["success"] and verification_result["matched"] and verification_result["confidence"] > 70:
                     await log_auth_attempt(
