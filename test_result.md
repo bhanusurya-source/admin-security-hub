@@ -592,10 +592,24 @@ metadata_smartgate:
   test_sequence: 1
   run_ui: false
 
+  - task: "Face Verification with NEW Azure Credentials"
+    implemented: true
+    working: false
+    file: "/app/backend/server.py"
+    stuck_count: 1
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: false
+        agent: "testing"
+        comment: "FAILED - NEW Azure credentials testing reveals critical Pydantic validation bug. Face enrollment fails with 'face_encoding.0 Input should be a valid number, unable to parse string as a number [type=float_parsing, input_value=d46ae20f-9965-4e8b-94a3-854930d9f82b]'. Root cause: FaceTemplate model expects face_encoding as List[float] but code stores Azure face_id (UUID string) on line 898. Azure API is working and processing requests correctly, but validation prevents enrollment completion."
+
 test_plan_smartgate:
-  current_focus: []
-  stuck_tasks: []
-  test_all: true
+  current_focus: 
+    - "Face Verification with NEW Azure Credentials"
+  stuck_tasks: 
+    - "Face Verification with NEW Azure Credentials"
+  test_all: false
   test_priority: "stuck_first"
 
 agent_communication:
@@ -611,3 +625,5 @@ agent_communication:
     message: "AZURE FACE API INTEGRATION TESTING COMPLETE - 6/7 tests passed (85.7%). ✅ WORKING: Health check, Admin setup/login, User enrollment workflow, Admin approval system, OTP fallback authentication. ❌ LIMITATION: Azure Face API correctly rejects generated test images due to quality requirements (expected behavior). Real face photos required for face verification testing. All API endpoints functional, Azure integration properly configured."
   - agent: "testing"
     message: "AZURE FACE API REVIEW REQUEST TESTING COMPLETE - 3/5 tests passed (60%). ✅ WORKING: Health check API (GET /api/), OTP request flow (POST /api/auth/otp/request), Azure Face API is configured and processing requests. ⚠️ CRITICAL LIMITATION: Azure Face API requires Microsoft approval for Identification/Verification features (UnsupportedFeature error). Face enrollment fails with 'Face recognition service is pending activation' - needs approval at https://aka.ms/facerecognition. ✅ OTP fallback authentication works correctly as specified. System ready for Azure approval process."
+  - agent: "testing"
+    message: "NEW AZURE CREDENTIALS TESTING COMPLETED - 2/3 tests passed (67%). ✅ WORKING: Health check API, OTP authentication flow with pending approval workflow. ❌ CRITICAL CODE BUG: Face enrollment fails with Pydantic validation error - FaceTemplate model expects face_encoding as List[float] but code stores face_id (UUID string). Azure Face API is processing requests but validation error prevents enrollment completion. Root cause: Line 898 in server.py stores face_id in face_encoding field which expects numerical embeddings. Fix required: Create separate field for Azure Face ID or modify model structure."
