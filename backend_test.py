@@ -63,12 +63,13 @@ def test_face_enrollment():
         print("❌ FAILED: Cannot proceed without face image")
         return False
     
+    # Use exact payload as requested in review
     enrollment_data = {
-        "name": "FRT Test User",
-        "phone": "+919876543210",
-        "role": "Resident", 
+        "name": "Jayamma Test",
+        "phone": "+919481453508",
+        "role": "Resident",
         "face_image_base64": face_image_base64,
-        "device_hash": "frt-test-device-001",
+        "device_hash": "test-device-jayamma",
         "device_platform": "android",
         "consent_accepted": True
     }
@@ -85,8 +86,11 @@ def test_face_enrollment():
             print(f"Raw Response: {response.text}")
             response_json = None
         
-        if response.status_code == 201:
+        if response.status_code == 200:
             print("✅ PASSED: User enrolled successfully")
+            if response_json and response_json.get("success"):
+                print(f"✅ User ID: {response_json.get('user_id')}")
+                print(f"✅ Status: {response_json.get('status')}")
             return True
         elif response.status_code in [400, 422, 500]:
             print(f"❌ FAILED: Enrollment failed with status {response.status_code}")
