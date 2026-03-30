@@ -22,7 +22,7 @@ import re
 import numpy as np
 
 # Azure Face API imports
-from azure.ai.vision.face import FaceClient
+from azure.ai.vision.face import FaceClient, FaceAdministrationClient
 from azure.ai.vision.face.models import (
     FaceDetectionModel,
     FaceRecognitionModel,
@@ -41,16 +41,22 @@ db = client[os.environ['DB_NAME']]
 # Azure Face API Configuration
 AZURE_FACE_API_KEY = os.environ.get('AZURE_FACE_API_KEY')
 AZURE_FACE_ENDPOINT = os.environ.get('AZURE_FACE_ENDPOINT')
+PERSON_GROUP_ID = "communidy-users"  # PersonGroup for all enrolled users
 
 # Initialize Azure Face Client
 face_client = None
+face_admin_client = None
 if AZURE_FACE_API_KEY and AZURE_FACE_ENDPOINT:
     try:
         face_client = FaceClient(
             endpoint=AZURE_FACE_ENDPOINT,
             credential=AzureKeyCredential(AZURE_FACE_API_KEY)
         )
-        logging.info("Azure Face API client initialized successfully")
+        face_admin_client = FaceAdministrationClient(
+            endpoint=AZURE_FACE_ENDPOINT,
+            credential=AzureKeyCredential(AZURE_FACE_API_KEY)
+        )
+        logging.info("Azure Face API clients initialized successfully")
     except Exception as e:
         logging.error(f"Failed to initialize Azure Face API: {e}")
 
@@ -69,6 +75,27 @@ api_router = APIRouter(prefix="/api")
 # Logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Startup event to ensure PersonGroup exists
+@app.on_event("startup")
+async def startup_event():
+    """Initialize LargePersonGroup on startup"""
+    if face_admin_client:
+        try:
+            # Try to get the LargePersonGroup
+            try:
+                face_admin_client.large_person_group.get(PERSON_GROUP_ID)
+                logger.info(f"LargePersonGroup '{PERSON_GROUP_ID}' exists")
+            except Exception:
+                # Create the LargePersonGroup if it doesn't exist
+                face_admin_client.large_person_group.create(
+                    PERSON_GROUP_ID,
+                    name="CommunIDy Users",
+                    recognition_model=FaceRecognitionModel.RECOGNITION04
+                )
+                logger.info(f"Created LargePersonGroup '{PERSON_GROUP_ID}'")
+        except Exception as e:
+            logger.warning(f"LargePersonGroup initialization warning: {str(e)}")
 
 # ==================== MODELS ====================
 
@@ -101,7 +128,9 @@ class ConsentRecord(BaseModel):
 class FaceTemplate(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     user_id: str
-    azure_face_id: Optional[str] = None  # Azure Face API face_id (UUID string)
+    azure_person_id: Optional[str] = None  # Azure PersonGroup Person ID (persistent)
+    azure_face_id: Optional[str] = None  # Azure Face API face_id (temporary, expires in 24h)
+    persisted_face_id: Optional[str] = None  # Persisted face ID in PersonGroup (permanent)
     face_encoding: Optional[List[float]] = None  # Legacy field for backward compatibility
     consent_record_id: str
     quality_score: Optional[float] = None
@@ -713,6 +742,156 @@ async def verify_faces_azure(face_id1: str, face_id2: str) -> dict:
         logger.error(f"Azure Face verification error: {str(e)}")
         return {"success": False, "error": f"Face verification failed: {str(e)}"}
 
+# ==================== PERSONGROUP MANAGEMENT ====================
+
+async def ensure_person_group_exists():
+    """Ensure the LargePersonGroup exists, create if not"""
+    if not face_admin_client:
+        return False
+    
+    try:
+        # Try to get the LargePersonGroup
+        face_admin_client.large_person_group.get(PERSON_GROUP_ID)
+        logger.info(f"LargePersonGroup '{PERSON_GROUP_ID}' exists")
+        return True
+    except Exception as e:
+        error_str = str(e).upper()
+        if "NOT FOUND" in error_str or "DOES NOT EXIST" in error_str:
+            # Create the LargePersonGroup
+            try:
+                face_admin_client.large_person_group.create(
+                    PERSON_GROUP_ID,
+                    name="CommunIDy Users",
+                    recognition_model=FaceRecognitionModel.RECOGNITION04
+                )
+                logger.info(f"Created LargePersonGroup '{PERSON_GROUP_ID}'")
+                return True
+            except Exception as create_error:
+                logger.error(f"Failed to create LargePersonGroup: {str(create_error)}")
+                return False
+        else:
+            logger.error(f"Error checking LargePersonGroup: {str(e)}")
+            return False
+
+async def create_person_in_group(user_id: str, name: str) -> Optional[str]:
+    """Create a Person in the LargePersonGroup for a user"""
+    if not face_admin_client:
+        return None
+    
+    try:
+        # Ensure LargePersonGroup exists
+        await ensure_person_group_exists()
+        
+        # Create Person
+        person = face_admin_client.large_person_group.create_person(
+            PERSON_GROUP_ID,
+            name=name,
+            user_data=user_id  # Store user_id as user_data for reference
+        )
+        
+        person_id = str(person.person_id)
+        logger.info(f"Created Person '{person_id}' for user '{user_id}'")
+        return person_id
+    except Exception as e:
+        logger.error(f"Failed to create Person: {str(e)}")
+        return None
+
+async def add_face_to_person(person_id: str, image_bytes: bytes) -> Optional[str]:
+    """Add a face to a Person in the LargePersonGroup"""
+    if not face_admin_client:
+        return None
+    
+    try:
+        result = face_admin_client.large_person_group.add_face(
+            PERSON_GROUP_ID,
+            person_id,
+            image_bytes,
+            detection_model=FaceDetectionModel.DETECTION03
+        )
+        
+        persisted_face_id = str(result.persisted_face_id)
+        logger.info(f"Added face '{persisted_face_id}' to Person '{person_id}'")
+        return persisted_face_id
+    except Exception as e:
+        logger.error(f"Failed to add face to Person: {str(e)}")
+        return None
+
+async def train_person_group():
+    """Train the LargePersonGroup after adding faces"""
+    if not face_admin_client:
+        return False
+    
+    try:
+        # Start training
+        poller = face_admin_client.large_person_group.begin_train(PERSON_GROUP_ID)
+        logger.info(f"Started training LargePersonGroup '{PERSON_GROUP_ID}'")
+        
+        # Wait for training to complete (with timeout)
+        try:
+            poller.wait(timeout=60)  # 60 second timeout
+            logger.info("LargePersonGroup training completed")
+            return True
+        except Exception as timeout_error:
+            logger.warning(f"Training timeout or error: {str(timeout_error)}")
+            return False
+    except Exception as e:
+        logger.error(f"Failed to train LargePersonGroup: {str(e)}")
+        return False
+
+async def identify_face_in_group(face_id: str) -> Optional[dict]:
+    """Identify a face against the LargePersonGroup"""
+    if not face_client:
+        return None
+    
+    try:
+        # Identify faces
+        results = face_client.identify_from_large_person_group(
+            face_ids=[face_id],
+            large_person_group_id=PERSON_GROUP_ID,
+            max_num_of_candidates_returned=1,
+            confidence_threshold=0.5
+        )
+        
+        if results and len(results) > 0 and results[0].candidates:
+            best_candidate = results[0].candidates[0]
+            person_id = str(best_candidate.person_id)
+            confidence = best_candidate.confidence * 100
+            
+            logger.info(f"Face identified as Person '{person_id}' with confidence {confidence:.2f}%")
+            return {
+                "success": True,
+                "person_id": person_id,
+                "confidence": confidence,
+                "matched": True
+            }
+        else:
+            logger.info("Face not identified in LargePersonGroup")
+            return {
+                "success": True,
+                "person_id": None,
+                "confidence": 0,
+                "matched": False
+            }
+    except Exception as e:
+        logger.error(f"Face identification error: {str(e)}")
+        return {"success": False, "error": str(e)}
+
+async def delete_person_from_group(person_id: str) -> bool:
+    """Delete a Person from the LargePersonGroup"""
+    if not face_admin_client:
+        return False
+    
+    try:
+        face_admin_client.large_person_group.delete_person(
+            PERSON_GROUP_ID,
+            person_id
+        )
+        logger.info(f"Deleted Person '{person_id}' from LargePersonGroup")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to delete Person: {str(e)}")
+        return False
+
 # Legacy function for backward compatibility
 def base64_to_image(base64_string: str) -> bytes:
     """Convert base64 string to bytes - now uses decode_base64_image"""
@@ -896,11 +1075,27 @@ async def enroll_user(request: EnrollmentRequest):
         # Store face template with Azure Face ID and liveness result
         template = FaceTemplate(
             user_id=user.id,
-            azure_face_id=face_id,  # Store Azure face_id as string
+            azure_face_id=face_id,  # Store Azure face_id as string (temporary)
             consent_record_id=consent.id,
             quality_score=quality_score,
             liveness_passed=liveness_result["passed"]
         )
+        
+        # Create Person in PersonGroup and add face (for persistent face recognition)
+        try:
+            person_id = await create_person_in_group(user.id, request.name)
+            if person_id:
+                persisted_face_id = await add_face_to_person(person_id, image_bytes)
+                if persisted_face_id:
+                    template.azure_person_id = person_id
+                    template.persisted_face_id = persisted_face_id
+                    # Train the PersonGroup in background (don't block enrollment)
+                    # Training will happen when user is approved
+                    logger.info(f"Added face to PersonGroup for user {user.id}")
+        except Exception as pg_error:
+            logger.warning(f"PersonGroup operations failed (non-blocking): {str(pg_error)}")
+            # Continue enrollment even if PersonGroup fails - face_id still stored
+        
         await db.face_templates.insert_one(template.dict())
         
         # Store liveness check details for audit
@@ -998,29 +1193,55 @@ async def verify_face(request: LoginRequest):
         best_match = None
         best_confidence = 0.0
         
-        for user in users:
-            # Get user's face template (contains stored Azure face_id)
-            template = await db.face_templates.find_one({"user_id": user["id"]})
-            if not template:
-                continue
+        # First, try PersonGroup identification (preferred method - persistent)
+        try:
+            # Ensure PersonGroup is trained
+            await train_person_group()
             
-            # Extract stored face_id from azure_face_id field (new) or face_encoding (legacy)
-            stored_face_id = template.get("azure_face_id")
-            if not stored_face_id and template.get("face_encoding"):
-                # Legacy support: face_encoding was stored as list with face_id as first element
-                stored_face_id = template["face_encoding"][0] if isinstance(template["face_encoding"], list) and template["face_encoding"] else None
+            identify_result = await identify_face_in_group(input_face_id)
             
-            if not stored_face_id:
-                continue
-            
-            # Verify faces using Azure Face API
-            verification_result = await verify_faces_azure(input_face_id, stored_face_id)
-            
-            if verification_result["success"] and verification_result["matched"]:
-                confidence = verification_result["confidence"]
-                if confidence > best_confidence:
-                    best_confidence = confidence
-                    best_match = user
+            if identify_result and identify_result.get("success") and identify_result.get("matched"):
+                person_id = identify_result["person_id"]
+                confidence = identify_result["confidence"]
+                
+                # Find user by person_id
+                template = await db.face_templates.find_one({"azure_person_id": person_id})
+                if template:
+                    user = await db.users.find_one({"id": template["user_id"], "status": "approved"})
+                    if user:
+                        best_match = user
+                        best_confidence = confidence
+                        logger.info(f"User identified via PersonGroup: {user['name']} with {confidence:.2f}% confidence")
+        except Exception as pg_error:
+            logger.warning(f"PersonGroup identification failed, falling back to face-to-face: {str(pg_error)}")
+        
+        # Fallback: Try face-to-face verification with stored face IDs (may fail if expired)
+        if not best_match:
+            for user in users:
+                template = await db.face_templates.find_one({"user_id": user["id"]})
+                if not template:
+                    continue
+                
+                # Try azure_face_id first, then legacy face_encoding
+                stored_face_id = template.get("azure_face_id")
+                if not stored_face_id and template.get("face_encoding"):
+                    stored_face_id = template["face_encoding"][0] if isinstance(template["face_encoding"], list) and template["face_encoding"] else None
+                
+                if not stored_face_id:
+                    continue
+                
+                try:
+                    verification_result = await verify_faces_azure(input_face_id, stored_face_id)
+                    
+                    if verification_result["success"] and verification_result["matched"]:
+                        confidence = verification_result["confidence"]
+                        if confidence > best_confidence:
+                            best_confidence = confidence
+                            best_match = user
+                except Exception as verify_error:
+                    # Face ID might be expired, skip this user
+                    logger.debug(f"Face verification failed for user {user['id']}: {str(verify_error)}")
+                    continue
         
         if not best_match:
             # Check if there's a pending user with this face
@@ -1030,25 +1251,26 @@ async def verify_face(request: LoginRequest):
                 if not template:
                     continue
                 
-                # Extract stored face_id from azure_face_id field (new) or face_encoding (legacy)
-                stored_face_id = template.get("azure_face_id")
-                if not stored_face_id and template.get("face_encoding"):
-                    stored_face_id = template["face_encoding"][0] if isinstance(template["face_encoding"], list) and template["face_encoding"] else None
-                
-                if not stored_face_id:
-                    continue
-                    
-                verification_result = await verify_faces_azure(input_face_id, stored_face_id)
-                if verification_result["success"] and verification_result["matched"] and verification_result["confidence"] > 70:
-                    await log_auth_attempt(
-                        user_id=pending_user["id"],
-                        phone=pending_user.get("phone"),
-                        method=AuthMethod.FRT,
-                        device_hash=device_hash,
-                        result="failure",
-                        reason="Account pending approval"
-                    )
-                    raise HTTPException(status_code=403, detail="PENDING_APPROVAL: Your account is awaiting admin approval. Please wait for approval before logging in.")
+                # Check via PersonGroup first
+                person_id = template.get("azure_person_id")
+                if person_id:
+                    try:
+                        identify_result = await identify_face_in_group(input_face_id)
+                        if identify_result and identify_result.get("success") and identify_result.get("matched"):
+                            if identify_result["person_id"] == person_id and identify_result["confidence"] > 70:
+                                await log_auth_attempt(
+                                    user_id=pending_user["id"],
+                                    phone=pending_user.get("phone"),
+                                    method=AuthMethod.FRT,
+                                    device_hash=device_hash,
+                                    result="failure",
+                                    reason="Account pending approval"
+                                )
+                                raise HTTPException(status_code=403, detail="PENDING_APPROVAL: Your account is awaiting admin approval. Please wait for approval before logging in.")
+                    except HTTPException:
+                        raise
+                    except Exception:
+                        pass
             
             await log_auth_attempt(
                 user_id=None,
