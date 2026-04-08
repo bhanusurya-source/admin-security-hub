@@ -1194,10 +1194,8 @@ async def verify_face(request: LoginRequest):
         best_confidence = 0.0
         
         # First, try PersonGroup identification (preferred method - persistent)
+        # NOTE: No training needed during login - training happens during enrollment/approval
         try:
-            # Ensure PersonGroup is trained
-            await train_person_group()
-            
             identify_result = await identify_face_in_group(input_face_id)
             
             if identify_result and identify_result.get("success") and identify_result.get("matched"):
