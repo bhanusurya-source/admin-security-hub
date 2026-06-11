@@ -185,7 +185,7 @@ export default function Home() {
           >
             <View style={styles.mvpGuideHeaderLeft}>
               <Ionicons name="flask-outline" size={20} color="#7C3AED" />
-              <Text style={styles.mvpGuideTitle}>MVP Testing Guide</Text>
+              <Text style={styles.mvpGuideTitle}>Prototype Testing Guide</Text>
             </View>
             <Ionicons 
               name={showMvpGuide ? "chevron-up" : "chevron-down"} 
@@ -239,7 +239,7 @@ export default function Home() {
               <View style={styles.mvpGuideNote}>
                 <Ionicons name="information-circle" size={16} color="#2563EB" />
                 <Text style={styles.mvpGuideNoteText}>
-                  This is an MVP version. Some features may be limited. Your feedback helps shape the final product!
+                  This is a Prototype version. Some features may be limited. Your feedback helps shape the final product!
                 </Text>
               </View>
             </View>
@@ -322,7 +322,7 @@ export default function Home() {
         <Link href="/feedback" asChild>
           <TouchableOpacity style={styles.feedbackCard} activeOpacity={0.8}>
             <View style={styles.mvpBadge}>
-              <Text style={styles.mvpBadgeText}>MVP</Text>
+              <Text style={styles.mvpBadgeText}>PROTOTYPE</Text>
             </View>
             <View style={styles.feedbackIcon}>
               <Ionicons name="chatbubbles-outline" size={20} color="#7C3AED" />

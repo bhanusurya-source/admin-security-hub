@@ -349,7 +349,7 @@ export default function Feedback() {
           <Ionicons name="arrow-back" size={24} color="#1E293B" />
         </TouchableOpacity>
         <View style={styles.headerTextContainer}>
-          <Text style={styles.title}>CommunIDy MVP Feedback</Text>
+          <Text style={styles.title}>CommunIDy Prototype Feedback</Text>
           <Text style={styles.subtitle}>Your feedback helps us improve</Text>
         </View>
       </View>
