@@ -173,8 +173,9 @@ export default function Security() {
     } catch (error: any) {
       // Calculate locally if API fails
       try {
+        const localToken = await AsyncStorage.getItem('access_token');
         const feedbackResponse = await axios.get(`${BACKEND_URL}/api/admin/feedback`, {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${localToken}` },
         });
         if (feedbackResponse.data.success) {
           const feedback = feedbackResponse.data.feedback;
