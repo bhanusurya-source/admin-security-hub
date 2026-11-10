@@ -957,7 +957,7 @@ export default function Security() {
               .slice(0, 5)
               .map((f, idx) => (
                 <View key={idx} style={styles.feedbackTextCard}>
-                  <Text style={styles.feedbackText}>"{f.open_feedback}"</Text>
+                  <Text style={styles.feedbackText}>&quot;{f.open_feedback}&quot;</Text>
                   <Text style={styles.feedbackDate}>
                     {new Date(f.submitted_at).toLocaleDateString()}
                   </Text>

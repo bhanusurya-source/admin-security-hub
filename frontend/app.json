@@ -25,9 +25,7 @@
       "edgeToEdgeEnabled": true,
       "package": "com.emergent.adminsecurityhub.d5dtuk",
       "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.CAMERA"
       ]
     },
     "web": {
@@ -51,7 +49,9 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "CommunIDy needs camera access for face enrollment and login."
+          "cameraPermission": "CommunIDy needs camera access for face enrollment and login.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [

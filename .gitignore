@@ -33,6 +33,9 @@ dist
 # Sensitive credentials (but NOT .env files - needed for deployment)
 *token.json*
 *credentials.json*
+credentials.json
+*.key
+.credentials
 
 # Logs and debug files
 npm-debug.log*
@@ -77,9 +80,7 @@ agenthub/agents/youtube/db
 
 # Mobile development
 android-sdk/
-.env
-.env.*
-*.env
-credentials.json
-*.key
-.credentials
+
+# Local environment overrides (keep .env files for deployment)
+.env.local
+.env.*.local

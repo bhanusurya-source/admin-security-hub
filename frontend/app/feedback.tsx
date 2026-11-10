@@ -279,7 +279,7 @@ export default function Feedback() {
   const renderOpenFeedback = () => (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Open Feedback</Text>
-      <Text style={styles.sectionQuestion}>Tell us what worked well or what didn't.</Text>
+      <Text style={styles.sectionQuestion}>Tell us what worked well or what did not.</Text>
       <Text style={styles.sectionHint}>(Optional, max 500 characters)</Text>
       <TextInput
         style={styles.textArea}

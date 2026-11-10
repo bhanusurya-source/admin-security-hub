@@ -202,7 +202,7 @@ export default function Home() {
                 </View>
                 <View style={styles.mvpGuideTextContainer}>
                   <Text style={styles.mvpGuideItemTitle}>Enroll Your Face</Text>
-                  <Text style={styles.mvpGuideItemDesc}>Register using the "Secure Face Enrollment" button. Take a clear selfie in good lighting.</Text>
+                  <Text style={styles.mvpGuideItemDesc}>Register using the Secure Face Enrollment button. Take a clear selfie in good lighting.</Text>
                 </View>
               </View>
               
@@ -212,7 +212,7 @@ export default function Home() {
                 </View>
                 <View style={styles.mvpGuideTextContainer}>
                   <Text style={styles.mvpGuideItemTitle}>Wait for Approval</Text>
-                  <Text style={styles.mvpGuideItemDesc}>Admin will review and approve your enrollment. You'll be notified once approved.</Text>
+                  <Text style={styles.mvpGuideItemDesc}>Admin will review and approve your enrollment. You will be notified once approved.</Text>
                 </View>
               </View>
               
@@ -222,7 +222,7 @@ export default function Home() {
                 </View>
                 <View style={styles.mvpGuideTextContainer}>
                   <Text style={styles.mvpGuideItemTitle}>Login with Face</Text>
-                  <Text style={styles.mvpGuideItemDesc}>Once approved, use "Face Login" to authenticate. Our AI verifies your identity in seconds.</Text>
+                  <Text style={styles.mvpGuideItemDesc}>Once approved, use Face Login to authenticate. Our AI verifies your identity in seconds.</Text>
                 </View>
               </View>
               
