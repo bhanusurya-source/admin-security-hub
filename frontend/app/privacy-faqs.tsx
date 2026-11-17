@@ -1,3 +1,4 @@
+import '@/src/utils/webAlert';
 import React, { useState } from 'react';
 import {
   View,
@@ -10,7 +11,7 @@ import {
   UIManager,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
 
 // Enable LayoutAnimation on Android

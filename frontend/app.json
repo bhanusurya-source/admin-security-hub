@@ -7,7 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "communidy",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.emergent.adminsecurityhub.d5dtuk",
@@ -20,9 +19,8 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#000"
+        "backgroundColor": "#000000"
       },
-      "edgeToEdgeEnabled": true,
       "package": "com.emergent.adminsecurityhub.d5dtuk",
       "permissions": [
         "android.permission.CAMERA"
@@ -41,7 +39,7 @@
           "image": "./assets/images/splash-image.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#000"
+          "backgroundColor": "#000000"
         }
       ],
       "expo-web-browser",
@@ -59,7 +57,10 @@
         {
           "photosPermission": "CommunIDy may access your photos for profile pictures."
         }
-      ]
+      ],
+      "expo-image",
+      "expo-status-bar",
+      "@react-native-vector-icons/ionicons"
     ],
     "experiments": {
       "typedRoutes": true

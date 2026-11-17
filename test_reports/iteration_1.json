@@ -1,0 +1,55 @@
+{
+  "summary": "Frontend regression after Expo SDK 58 upgrade (expo 58.0.26, RN 0.88.1, @react-native-vector-icons/ionicons 14). Tested on 390x844. Every screen renders with no red screen and no runtime/page errors. The Ionicons font loads (document.fonts shows Ionicons:loaded) and every glyph displays correctly. Navigation works: index -> home (tap and 5s auto-redirect), home -> enroll/login/privacy-faqs/feedback, dashboard -> Admin Panel. The OTP request and verify APIs return 200 and the token is saved. The Enroll and Face Login camera UIs render. All 6 admin tabs load data. There is one blocker in the web preview: Alert.alert does nothing in react-native-web. Because of that, the mocked OTP never shows, the 'Login Successful -> OK' step never navigates to the dashboard, and Logout/Exit/approve/reject confirmations do nothing. This is not a regression from SDK 58 (react-native-web has always ignored Alert) and it works on native. No deprecated packages (expo-av, expo-barcode-scanner, expo-background-fetch, @expo/vector-icons) remain.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/admin/feedback/analysis", "issue": "Returns 404 because the route is not defined in server.py. security.tsx:166 calls it on every Feedback tab load and then falls back to /api/admin/feedback with local calculation, so the UI works, but each load logs a 404 console error."},
+      {"endpoint": "POST /api/auth/otp/request", "issue": "Rate limit is 3 requests per 5 minutes (server.py:1361). On web the 429 error goes through Alert.alert, so the user sees no feedback at all."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Login OTP flow (web)", "issue": "Alert.alert is a no-op in react-native-web. The OTP from the 'OTP Sent' alert is never shown, and after a successful verify the screen stays on /login because router.replace('/dashboard') is inside the Alert OK onPress. Reference: app/login.tsx:184,221-229", "testID": "none", "priority": "HIGH"},
+      {"component": "Logout / Exit (web)", "issue": "The Logout and Exit Application items in the home settings modal and the dashboard logout icon do nothing on web: the modal closes but the token stays and there is no navigation. Reference: app/home.tsx:88,111; app/dashboard.tsx:124", "testID": "none", "priority": "HIGH"},
+      {"component": "Admin actions (web)", "issue": "Reject, Delete, Status change and all success/error messages use Alert.alert, so they won't work or won't show on web. Not tapped, to avoid changing real data. Reference: app/security.tsx:364,397,425", "testID": "none", "priority": "MEDIUM"},
+      {"component": "Home 'Use OTP instead'", "issue": "Links to /login?mode=otp, but login.tsx never reads the 'mode' param (no useLocalSearchParams), so the method selection screen shows instead of the OTP form. Reference: app/home.tsx:282, app/login.tsx:26", "testID": "none", "priority": "MEDIUM"},
+      {"component": "Back buttons", "issue": "router.back() with no history (deep link or refresh on /dashboard, /security) does nothing and logs 'GO_BACK was not handled'. Use router.canGoBack() ? back() : replace('/home'). Reference: app/dashboard.tsx:170", "testID": "none", "priority": "LOW"},
+      {"component": "Home 'View My Dashboard'", "issue": "Only shows when AsyncStorage user_status==='approved', but OTP login never sets user_status, so an approved user who logged in with OTP never sees the button. Reference: app/home.tsx:298, app/login.tsx:217-219", "testID": "none", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "OTP login -> dashboard (web preview)", "issue": "The API part works (otp/request 200 returns otp_for_testing, otp/verify 200, token saved). The UI step that should navigate to the dashboard never runs on web because of the Alert no-op. I reached the dashboard only by going to /dashboard directly.", "affected_testIDs": []}
+    ],
+    "design_issues": [
+      {"screen": "feedback", "issues": ["The header title 'CommunIDy Prototype Feedback' is cut off at the right edge at 390px width."]},
+      {"screen": "enroll", "issues": ["The country code picker is too narrow, so the label shows as '🇮🇳 India' cut off."]},
+      {"screen": "login", "issues": ["No KeyboardAvoidingView on the OTP inputs (enroll has one)."]}
+    ],
+    "react_native_issues": [
+      {"component": "Alert on web", "issue": "Alert.alert from react-native is used for every confirmation and navigation callback and does nothing on react-native-web. Reference: app/login.tsx:184, app/home.tsx:88, app/dashboard.tsx:124, app/security.tsx:364"},
+      {"component": "testID coverage", "issue": "There are 0 testID props across all 8 screens, which makes automated testing fragile. Reference: /app/frontend/app/*.tsx"}
+    ]
+  },
+  "test_report_links": [".screenshots/01_index.png ... 20_home_settings_loggedin.png (browser automation)"],
+  "action_items": [
+    "HIGH: Add a cross-platform alert helper. On Platform.OS==='web', use window.alert / window.confirm and run the onPress callbacks directly. Use it in login.tsx (OTP Sent, Login Successful -> dashboard), home.tsx and dashboard.tsx (Logout/Exit), and security.tsx (reject/delete/status confirmations).",
+    "MEDIUM: In login.tsx, read useLocalSearchParams().mode and set authMethod='otp' at start, so 'Use OTP instead' opens the OTP form.",
+    "LOW: Add /api/admin/feedback/analysis to the backend, or remove the call in security.tsx:166.",
+    "LOW: Use a router.canGoBack() fallback on back buttons.",
+    "LOW: Set user_status after OTP login (from the profile), so 'View My Dashboard' appears on home.",
+    "LOW: Fix the Feedback header title being cut off and the narrow country picker on enroll.",
+    "Add testID props to interactive elements."
+  ],
+  "critical_code_review_comments": [
+    "Files over 700 lines: security.tsx (1650), enroll.tsx (1096), home.tsx (800). Consider splitting them.",
+    "There is no app/_layout.tsx, so expo-router's default layout is used. Works, but there is no explicit Stack config, no headerShown:false and no SafeAreaProvider.",
+    "The frontend uses EXPO_PUBLIC_BACKEND_URL correctly."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "~85%: all screens and navigation render with no SDK 58 errors; Alert-based flows fail on web only"},
+  "seed_data_creation": "None. I ran about 5 OTP logins for admin +919739010712, which added OTP audit log entries and updated last_seen on the 'unknown Device' (web) record. I did not approve, reject or delete anything.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "test_credentials": "/app/memory/test_credentials.md is MISSING. I used the admin phone +919739010712 from the review request.",
+  "context_for_next_testing_agent": "There are no testIDs, so select by text and placeholders ('+1234567890' phone, '123456' OTP). OTP request is limited to 3 per 5 minutes per phone. Capture otp_for_testing from the /api/auth/otp/request network response. On web, Alert is a no-op: after verify, go to /dashboard directly. The headless camera fake stream works for enroll and face-login UI rendering.",
+  "rca_of_issue": "react-native-web's Alert implementation is 'static alert() {}' (node_modules/react-native-web/dist/exports/Alert/index.js:11). Any logic placed in Alert button onPress callbacks never runs on web."
+}

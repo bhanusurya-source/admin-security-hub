@@ -1,3 +1,4 @@
+import '@/src/utils/webAlert';
 import React, { useState, useRef } from 'react';
 import {
   View,
@@ -11,7 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Device from 'expo-device';
@@ -394,7 +395,7 @@ export default function Login() {
             </>
           ) : (
             <View style={styles.permissionContainer}>
-              <Ionicons name="camera-off" size={80} color="#94A3B8" />
+              <Ionicons name="videocam-off" size={80} color="#94A3B8" />
               <Text style={styles.permissionText}>Camera permission required</Text>
             </View>
           )}

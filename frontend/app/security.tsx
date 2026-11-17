@@ -1,3 +1,4 @@
+import '@/src/utils/webAlert';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -13,7 +14,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -1122,7 +1123,7 @@ export default function Security() {
         ) : (
           <FlatList
             data={activeTab === 'pending' ? pendingUsers : filteredUsers}
-            renderItem={activeTab === 'pending' ? renderPendingUser : renderUser}
+            renderItem={(activeTab === 'pending' ? renderPendingUser : renderUser) as any}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
@@ -1310,6 +1311,13 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
+  },
+  statsScrollView: {
+    flex: 1,
+  },
+  statsContent: {
+    padding: 16,
+    paddingBottom: 32,
   },
   statsContainer: {
     flex: 1,

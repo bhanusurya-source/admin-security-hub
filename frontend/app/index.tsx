@@ -1,3 +1,4 @@
+import '@/src/utils/webAlert';
 import React, { useEffect, useRef } from 'react';
 import {
   View,
