@@ -10,10 +10,12 @@ import {
   ActivityIndicator,
   Modal,
   Platform,
+  KeyboardAvoidingView,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@react-native-vector-icons/ionicons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Device from 'expo-device';
 import axios from 'axios';
@@ -23,8 +25,9 @@ const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
 export default function Login() {
   const router = useRouter();
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
   const [permission, requestPermission] = useCameraPermissions();
-  const [authMethod, setAuthMethod] = useState<'face' | 'otp' | null>(null);
+  const [authMethod, setAuthMethod] = useState<'face' | 'otp' | null>(mode === 'otp' ? 'otp' : null);
   const [cameraActive, setCameraActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [phone, setPhone] = useState('');
@@ -87,6 +90,7 @@ export default function Login() {
         await AsyncStorage.setItem('access_token', response.data.access_token);
         await AsyncStorage.setItem('user_id', response.data.user_id);
         await AsyncStorage.setItem('user_role', response.data.role);
+        await AsyncStorage.setItem('user_status', 'approved');
 
         setCameraActive(false);
         Alert.alert(
@@ -218,6 +222,7 @@ export default function Login() {
         await AsyncStorage.setItem('access_token', response.data.access_token);
         await AsyncStorage.setItem('user_id', response.data.user_id);
         await AsyncStorage.setItem('user_role', response.data.role);
+        await AsyncStorage.setItem('user_status', 'approved');
 
         Alert.alert(
           'Login Successful',
@@ -255,9 +260,11 @@ export default function Login() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} style={styles.backButton}>
             <Ionicons name="arrow-back" size={24} color="#1E293B" />
           </TouchableOpacity>
           <Text style={styles.title}>Login</Text>
@@ -354,6 +361,8 @@ export default function Login() {
           </View>
         )}
       </View>
+      </ScrollView>
+      </KeyboardAvoidingView>
 
       <Modal visible={cameraActive} animationType="slide">
         <View style={styles.cameraContainer}>
@@ -411,7 +420,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     padding: 24,
   },
   header: {

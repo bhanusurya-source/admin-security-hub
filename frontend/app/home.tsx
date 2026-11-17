@@ -1,5 +1,5 @@
 import '@/src/utils/webAlert';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import { 
   View, 
   Text, 
@@ -12,7 +12,7 @@ import {
   Alert,
   BackHandler
 } from 'react-native';
-import { Link, useRouter } from 'expo-router';
+import { Link, useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -80,9 +80,11 @@ export default function Home() {
     }
   };
 
-  useEffect(() => {
-    checkUserStatus();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      checkUserStatus();
+    }, [])
+  );
 
   const handleExitApp = () => {
     setShowSettingsMenu(false);

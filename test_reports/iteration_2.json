@@ -1,0 +1,31 @@
+{
+  "summary": "Retest of the iteration_1 fixes in the web preview at 390x844, frontend only. 8 of 9 items pass. The webAlert fallback works: single-button alerts use window.alert and then run onPress, and Cancel+action uses window.confirm (dismiss keeps the session, accept runs the action). OTP login works end to end: the OTP shows in a dialog, Verify shows 'Login Successful', and the app lands on /dashboard with token, user_status=approved and role=Admin stored. '/login?mode=otp' opens the OTP form directly. 'View My Dashboard' shows on /home after OTP login. Logout from the home settings menu and from the dashboard clears token, user_id and user_status, then goes to / and on to /home. Back buttons on deep-linked dashboard, login, feedback, privacy-faqs, enroll and security go to /home. The admin Feedback tab calls only /api/admin/feedback (200) with no analysis 404, and the metrics render. The Feedback header title is no longer clipped. One item is still not fixed: the enroll country picker is still about 68px wide, and its label is cut off as '🇮🇳 Indi'.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Enroll country code picker", "issue": "Not fixed. The picker container renders 70px wide and the phone input 230px, even though the styles set flex 0.55/0.45. Root cause: on web, the TextInput (<input>) keeps min-width:auto at its intrinsic width of about 230px, so the flex basis of 0% cannot shrink it and the picker gets the leftover space. Measured: parent 70px with flexGrow 0.55, input 230px with flexGrow 0.45. Reference: app/enroll.tsx:764-778", "testID": "none", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "testID coverage", "issue": "There are still 0 testID props across the screens, so tests have to select by text, placeholder or coordinates. Reference: /app/frontend/app/*.tsx"}
+    ]
+  },
+  "test_report_links": [".screenshots/otp_mode.png", ".screenshots/after_verify.png", ".screenshots/home_loggedin.png", ".screenshots/admin_feedback.png", ".screenshots/settings_menu.png", ".screenshots/feedback_header.png", ".screenshots/enroll_top.png"],
+  "action_items": [
+    "LOW: Fix the width of the enroll country picker. Either add minWidth: 0 to styles.phoneInput (and use flex: 1), or give countryCodePicker a fixed width, e.g. width: 150 with flexShrink: 0. Reference: app/enroll.tsx:764-778",
+    "Optional: Add testID props to interactive elements (back buttons, the settings gear, logout, Send/Verify OTP, tabs)."
+  ],
+  "critical_code_review_comments": [
+    "webAlert.ts: when there are 2 or more non-cancel actions, only the last action can be chosen on web. That is fine for the current usage. It is imported as a side effect in every screen; importing it once in a root _layout.tsx would be cleaner.",
+    "login.tsx now uses KeyboardAvoidingView (padding on iOS) and a ScrollView with keyboardShouldPersistTaps, and it renders correctly.",
+    "Files over 700 lines remain: security.tsx (1637), enroll.tsx (1097), home.tsx (803)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "89% (8/9 fix items verified; the enroll picker width is not fixed)"},
+  "seed_data_creation": "None. I ran 3 OTP logins for admin +919739010712, which added OTP and access log entries. I did not approve, reject or delete anything.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Dialogs now appear as window.alert/confirm, so accept them in Playwright and parse 'OTP: (\\d{6})' from the 'OTP Sent' dialog. Coordinates at 390x844: back button (44,45), home settings gear (350,31), dashboard logout icon (346,45). Placeholders: phone '+1234567890', OTP '123456'. OTP requests are limited to 3 per 5 minutes per phone, and all 3 were used at about 23:18.",
+  "rca_of_issue": "Enroll picker: with flex basis 0%, the free space is shared out only after each item's min-content width is taken. The <input> rendered by RN-web has an intrinsic min-content width of about 230px, so the picker gets only what is left."
+}

@@ -449,7 +449,7 @@ export default function Enroll() {
       >
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
           <View style={styles.header}>
-            <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} style={styles.backButton}>
               <Ionicons name="arrow-back" size={24} color="#1E293B" />
             </TouchableOpacity>
             <Text style={styles.title}>New Enrollment</Text>
@@ -762,7 +762,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   countryCodePicker: {
-    flex: 0.45,
+    width: 150,
+    flexShrink: 0,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 10,
@@ -770,7 +771,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   phoneInput: {
-    flex: 0.55,
+    flex: 1,
+    minWidth: 0,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 10,

@@ -164,28 +164,14 @@ export default function Security() {
   const fetchFeedbackAnalysis = async () => {
     try {
       const token = await AsyncStorage.getItem('access_token');
-      const response = await axios.get(`${BACKEND_URL}/api/admin/feedback/analysis`, {
+      const feedbackResponse = await axios.get(`${BACKEND_URL}/api/admin/feedback`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-
-      if (response.data.success) {
-        setFeedbackAnalysis(response.data);
+      if (feedbackResponse.data.success) {
+        setFeedbackAnalysis(calculateLocalAnalysis(feedbackResponse.data.feedback));
       }
-    } catch (error: any) {
-      // Calculate locally if API fails
-      try {
-        const localToken = await AsyncStorage.getItem('access_token');
-        const feedbackResponse = await axios.get(`${BACKEND_URL}/api/admin/feedback`, {
-          headers: { Authorization: `Bearer ${localToken}` },
-        });
-        if (feedbackResponse.data.success) {
-          const feedback = feedbackResponse.data.feedback;
-          const analysis = calculateLocalAnalysis(feedback);
-          setFeedbackAnalysis(analysis);
-        }
-      } catch {
-        setFeedbackAnalysis(null);
-      }
+    } catch {
+      setFeedbackAnalysis(null);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -974,7 +960,7 @@ export default function Security() {
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} style={styles.backButton}>
             <Ionicons name="arrow-back" size={24} color="#1E293B" />
           </TouchableOpacity>
           <Text style={styles.title}>Admin Panel</Text>
