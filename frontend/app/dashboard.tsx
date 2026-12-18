@@ -222,6 +222,26 @@ export default function Dashboard() {
               </View>
             </View>
 
+            <TouchableOpacity
+              style={[styles.adminPanelButton, { backgroundColor: '#2563EB' }]}
+              onPress={() => router.push('/visitors')}
+            >
+              <Ionicons name="ticket" size={20} color="#fff" />
+              <Text style={styles.adminPanelButtonText}>Visitor Passes</Text>
+              <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.8)" />
+            </TouchableOpacity>
+
+            {['Admin', 'Staff', 'Security'].includes(profile.role) && (
+              <TouchableOpacity
+                style={[styles.adminPanelButton, { backgroundColor: '#059669' }]}
+                onPress={() => router.push('/gate')}
+              >
+                <Ionicons name="shield-checkmark" size={20} color="#fff" />
+                <Text style={styles.adminPanelButtonText}>Gate Check</Text>
+                <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.8)" />
+              </TouchableOpacity>
+            )}
+
             {/* Admin Panel Button - Only visible for Admin users */}
             {profile.role === 'Admin' && (
               <TouchableOpacity 

@@ -736,7 +736,7 @@ async def verify_faces_azure(face_id1: str, face_id2: str) -> dict:
             "success": True,
             "is_identical": is_identical,
             "confidence": confidence,
-            "matched": is_identical and confidence >= 50.0
+            "matched": is_identical and confidence >= 70.0
         }
     except Exception as e:
         logger.error(f"Azure Face verification error: {str(e)}")
@@ -849,7 +849,7 @@ async def identify_face_in_group(face_id: str) -> Optional[dict]:
             face_ids=[face_id],
             large_person_group_id=PERSON_GROUP_ID,
             max_num_of_candidates_returned=1,
-            confidence_threshold=0.5
+            confidence_threshold=0.7
         )
         
         if results and len(results) > 0 and results[0].candidates:
@@ -1209,7 +1209,7 @@ async def verify_face(request: LoginRequest):
                     if user:
                         best_match = user
                         best_confidence = confidence
-                        logger.info(f"User identified via PersonGroup: {user['name']} with {confidence:.2f}% confidence")
+                        logger.info(f"User identified via PersonGroup with {confidence:.2f}% confidence")
         except Exception as pg_error:
             logger.warning(f"PersonGroup identification failed, falling back to face-to-face: {str(pg_error)}")
         
@@ -1373,7 +1373,6 @@ async def request_otp(request: OTPRequest):
         await db.otp_records.insert_one(otp_record.dict())
         
         # Mock SMS - In production, integrate with Twilio/AWS SNS
-        logger.info(f"Mock OTP for {request.phone}: {otp_code}")
         
         return {
             "success": True,
@@ -1999,159 +1998,141 @@ async def get_user_profile(current_user: dict = Depends(get_current_user)):
         logger.error(f"Get profile error: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to fetch profile")
 
-# ==================== ADMIN LOGIN ====================
+# ==================== VISITOR PASSES ====================
 
-@api_router.post("/auth/admin/login")
-async def admin_login(request: LoginRequest):
-    """Admin login with face or OTP"""
-    try:
-        # Try face verification first if provided
-        if request.face_image_base64:
-            try:
-                # Detect face in input image using Azure Face API
-                image_bytes = decode_base64_image(request.face_image_base64)
-                input_face_result = await detect_face_azure(image_bytes)
-                
-                if input_face_result["success"]:
-                    input_face_id = input_face_result["face_id"]
-                    
-                    # Find admin users
-                    admins = await db.users.find({"role": UserRole.ADMIN, "status": "approved"}).to_list(10)
-                    
-                    for admin in admins:
-                        template = await db.face_templates.find_one({"user_id": admin["id"]})
-                        if template and template.get("face_encoding"):
-                            stored_face_id = template["face_encoding"][0] if template["face_encoding"] else None
-                            if stored_face_id:
-                                verification_result = await verify_faces_azure(input_face_id, stored_face_id)
-                                if verification_result["success"] and verification_result["matched"]:
-                                    token = create_access_token({"sub": admin["id"], "role": admin["role"]})
-                                    return {
-                                        "success": True,
-                                        "user_id": admin["id"],
-                                        "name": admin["name"],
-                                        "role": admin["role"],
-                                        "access_token": token,
-                                        "token_type": "bearer",
-                                        "auth_method": "FRT"
-                                    }
-            except Exception as e:
-                logger.warning(f"Admin face login failed: {str(e)}")
-        
-        # Fallback to OTP or phone-based login
-        if request.otp_code and request.phone:
-            # Verify OTP
-            otp_record = await db.otp_records.find_one({
-                "phone": request.phone,
-                "otp_code": request.otp_code,
-                "verified": False,
-                "expires_at": {"$gt": datetime.utcnow()}
-            })
-            
-            if not otp_record:
-                raise HTTPException(status_code=401, detail="Invalid or expired OTP")
-            
-            # Mark OTP as verified
-            await db.otp_records.update_one(
-                {"id": otp_record["id"]},
-                {"$set": {"verified": True}}
-            )
-            
-            # Find admin by phone
-            admin = await db.users.find_one({"phone": request.phone, "role": UserRole.ADMIN})
-            if not admin:
-                raise HTTPException(status_code=403, detail="Not an admin user")
-            
-            token = create_access_token({"sub": admin["id"], "role": admin["role"]})
-            return {
-                "success": True,
-                "user_id": admin["id"],
-                "name": admin["name"],
-                "role": admin["role"],
-                "access_token": token,
-                "token_type": "bearer",
-                "auth_method": "OTP"
-            }
-        
-        raise HTTPException(status_code=400, detail="Face image or OTP required for admin login")
-    
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Admin login error: {str(e)}")
-        raise HTTPException(status_code=500, detail="Admin login failed")
+GUARD_ROLES = {UserRole.ADMIN, UserRole.STAFF, UserRole.SECURITY}
 
-# ==================== SETUP ADMIN (for testing) ====================
+class PreApproveRequest(BaseModel):
+    guest_name: str = Field(min_length=1, max_length=80)
+    guest_phone: Optional[str] = Field(default=None, max_length=20)
+    valid_from: datetime
+    valid_until: datetime
 
-@api_router.post("/setup/admin")
-async def create_admin_user(admin_data: dict):
-    """Create admin user (for initial setup only) or return existing admin token"""
-    try:
-        # Check if any admin exists
-        existing_admin = await db.users.find_one({"role": UserRole.ADMIN})
-        if existing_admin:
-            # Return token for existing admin
-            token = create_access_token({"sub": existing_admin["id"], "role": existing_admin["role"]})
-            return {
-                "success": True,
-                "message": "Admin already exists - returning access token",
-                "admin_id": existing_admin["id"],
-                "name": existing_admin["name"],
-                "phone": existing_admin["phone"],
-                "access_token": token,
-                "token_type": "bearer"
-            }
-        
-        # Create new admin user
-        admin = User(
-            name=admin_data.get("name", "Admin"),
-            phone=admin_data.get("phone", "+1234567890"),
-            email=admin_data.get("email"),
-            role=UserRole.ADMIN,
-            status="approved"
-        )
-        await db.users.insert_one(admin.dict())
-        
-        # Create face template if provided
-        if admin_data.get("face_image_base64"):
-            try:
-                # Detect face using Azure Face API
-                image_bytes = decode_base64_image(admin_data["face_image_base64"])
-                face_result = await detect_face_azure(image_bytes)
-                
-                if face_result["success"]:
-                    face_id = face_result["face_id"]
-                    quality = face_result["quality_score"]
-                    
-                    template = FaceTemplate(
-                        user_id=admin.id,
-                        face_encoding=[face_id],  # Store face_id as single-item list
-                        consent_record_id="admin-setup",
-                        quality_score=quality,
-                        liveness_passed=True
-                    )
-                    await db.face_templates.insert_one(template.dict())
-            except Exception as e:
-                logger.warning(f"Admin face template creation failed: {str(e)}")
-        
-        # Generate token for admin
-        token = create_access_token({"sub": admin.id, "role": admin.role})
-        
-        return {
-            "success": True,
-            "message": "Admin created successfully",
-            "admin_id": admin.id,
-            "name": admin.name,
-            "phone": admin.phone,
-            "access_token": token,
-            "token_type": "bearer"
-        }
-    
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Admin creation error: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to create admin")
+class VisitorVerifyRequest(BaseModel):
+    code: str
+
+def _to_naive_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is not None:
+        dt = (dt - dt.utcoffset()).replace(tzinfo=None)
+    return dt
+
+def _iso(dt: Optional[datetime]) -> Optional[str]:
+    return dt.isoformat() + "Z" if dt else None
+
+def _pass_out(p: dict) -> dict:
+    now = datetime.utcnow()
+    status = p["status"]
+    if status == "active":
+        if now > p["valid_until"]:
+            status = "expired"
+        elif now < p["valid_from"]:
+            status = "upcoming"
+    return {
+        "id": p["id"],
+        "code": p["code"],
+        "guest_name": p["guest_name"],
+        "guest_phone": p.get("guest_phone"),
+        "resident_name": p.get("resident_name"),
+        "apartment": p.get("apartment"),
+        "valid_from": _iso(p["valid_from"]),
+        "valid_until": _iso(p["valid_until"]),
+        "status": status,
+        "entries": [{"at": _iso(e["at"]), "guard_name": e.get("guard_name")} for e in p.get("entries", [])],
+        "created_at": _iso(p.get("created_at")),
+    }
+
+async def get_current_approved_user(user: dict = Depends(get_current_user)):
+    if user.get("status") != "approved":
+        raise HTTPException(status_code=403, detail="Your account is not approved yet")
+    return user
+
+async def get_current_guard(user: dict = Depends(get_current_approved_user)):
+    if user.get("role") not in GUARD_ROLES:
+        raise HTTPException(status_code=403, detail="Only gate staff can verify visitors")
+    return user
+
+@api_router.post("/visitors/pre-approve")
+async def pre_approve_visitor(request: PreApproveRequest, current_user: dict = Depends(get_current_approved_user)):
+    if not request.guest_name.strip():
+        raise HTTPException(status_code=400, detail="Guest name is required")
+    valid_from = _to_naive_utc(request.valid_from)
+    valid_until = _to_naive_utc(request.valid_until)
+    if valid_until <= valid_from:
+        raise HTTPException(status_code=400, detail="Arrival window end must be after its start")
+    if valid_until <= datetime.utcnow():
+        raise HTTPException(status_code=400, detail="Arrival window is already over")
+    if valid_until - valid_from > timedelta(days=7):
+        raise HTTPException(status_code=400, detail="Arrival window can be at most 7 days")
+
+    # Code must be unique among passes that are still usable
+    for _ in range(20):
+        code = f"{secrets.randbelow(1000000):06d}"
+        clash = await db.visitor_passes.find_one({
+            "code": code, "status": "active", "valid_until": {"$gt": datetime.utcnow()}
+        })
+        if not clash:
+            break
+    else:
+        raise HTTPException(status_code=500, detail="Could not generate a code, please try again")
+
+    visitor_pass = {
+        "id": str(uuid.uuid4()),
+        "code": code,
+        "resident_id": current_user["id"],
+        "resident_name": current_user.get("name"),
+        "apartment": current_user.get("apartment"),
+        "guest_name": request.guest_name.strip(),
+        "guest_phone": (request.guest_phone or "").strip() or None,
+        "valid_from": valid_from,
+        "valid_until": valid_until,
+        "status": "active",
+        "entries": [],
+        "created_at": datetime.utcnow(),
+    }
+    await db.visitor_passes.insert_one(visitor_pass)
+    return {"success": True, "pass": _pass_out(visitor_pass)}
+
+@api_router.get("/visitors/my")
+async def my_visitor_passes(current_user: dict = Depends(get_current_approved_user)):
+    passes = await db.visitor_passes.find({"resident_id": current_user["id"]}).sort("created_at", -1).to_list(100)
+    return {"success": True, "passes": [_pass_out(p) for p in passes]}
+
+@api_router.post("/visitors/{pass_id}/cancel")
+async def cancel_visitor_pass(pass_id: str, current_user: dict = Depends(get_current_approved_user)):
+    p = await db.visitor_passes.find_one({"id": pass_id, "resident_id": current_user["id"]})
+    if not p:
+        raise HTTPException(status_code=404, detail="Pass not found")
+    if p["status"] != "active":
+        raise HTTPException(status_code=400, detail="Pass is already cancelled")
+    await db.visitor_passes.update_one({"id": pass_id}, {"$set": {"status": "cancelled", "cancelled_at": datetime.utcnow()}})
+    p["status"] = "cancelled"
+    return {"success": True, "pass": _pass_out(p)}
+
+@api_router.post("/visitors/verify")
+async def verify_visitor(request: VisitorVerifyRequest, current_user: dict = Depends(get_current_guard)):
+    code = request.code.strip()
+    if not re.fullmatch(r"\d{6}", code):
+        raise HTTPException(status_code=400, detail="Enter the 6-digit code")
+    now = datetime.utcnow()
+    candidates = await db.visitor_passes.find({"code": code}).sort("created_at", -1).to_list(20)
+    if not candidates:
+        raise HTTPException(status_code=404, detail="No pass found for this code")
+    p = next((c for c in candidates if c["status"] == "active" and c["valid_from"] <= now <= c["valid_until"]), None)
+    if not p:
+        latest = candidates[0]
+        if latest["status"] == "cancelled":
+            reason = "This pass was cancelled by the resident"
+        elif now < latest["valid_from"]:
+            reason = f"Too early. Pass is valid from {_iso(latest['valid_from'])}"
+        else:
+            reason = "This pass has expired"
+        raise HTTPException(status_code=403, detail=reason)
+
+    entry = {"at": now, "guard_id": current_user["id"], "guard_name": current_user.get("name")}
+    await db.visitor_passes.update_one({"id": p["id"]}, {"$push": {"entries": entry}})
+    p.setdefault("entries", []).append(entry)
+    return {"success": True, "allowed": True, "pass": _pass_out(p)}
+
 
 # Include router
 app.include_router(api_router)
@@ -2159,8 +2140,8 @@ app.include_router(api_router)
 # CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=["*"],
+    allow_credentials=False,
+    allow_origin_regex=r"https://([a-z0-9-]+\.)*(emergentagent\.com|emergent\.host)|http://localhost(:\d+)?",
     allow_methods=["*"],
     allow_headers=["*"],
 )

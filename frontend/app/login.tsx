@@ -17,9 +17,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import * as Device from 'expo-device';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getDeviceId } from '@/src/utils/deviceId';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
@@ -70,7 +70,7 @@ export default function Login() {
   };
 
   const getDeviceInfo = async () => {
-    const deviceId = await Device.osBuildId || Device.osInternalBuildId || 'unknown';
+    const deviceId = await getDeviceId();
     const platform = Platform.OS;
     return { deviceId, platform };
   };

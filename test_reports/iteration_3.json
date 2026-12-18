@@ -1,0 +1,48 @@
+{
+  "summary": "Tested the Visitor Pass feature on the backend and frontend (web preview, 390x844). Backend: 21 of 22 pytest cases pass. Covered: pre-approve window checks (end after start, not in the past, at most 7 days, exactly 7 days allowed, +05:30 offset input), the 6-digit code, active/upcoming status, /visitors/my returning only the caller's passes, cancel (another user gets 404, owner can cancel, a second cancel gets 400, unknown id gets 404), and verify (Resident gets 403, no token gets 401/403, badly formatted code gets 400, unknown code gets 404, valid code is allowed by Staff, Security and Admin with entries added each time and guard names recorded, code with surrounding spaces is trimmed, cancelled/too early/expired each get 403 with the right reason, and the expired status shows in /my). The one failure: a guest_name of only spaces is accepted and saved as an empty string. The removed /api/setup/admin and /api/auth/admin/login still return 404. Frontend: everything works end to end. The dashboard shows Visitor Passes for every role and Gate Check only for Admin, Staff and Security (not for Resident). On /visitors, an empty name shows an alert, picking chips updates the summary window, and Create Pass shows a confirm. Choosing Share falls back to an alert on web with the code message. The card shows guest, phone, Active badge, code, window and 'Not arrived yet'. On /gate the input is autofocused and strips non-digits, Verify & Allow shows the green 'Allowed In' card (guest, phone, resident, valid until) and clears the input. Enter also submits and shows 'Entry #2'. A bad code shows red 'Not Allowed - No pass found for this code', and the button stays disabled for codes under 6 digits. The resident's pass then shows 'Arrived <time> · checked by Bob Staff' (2 entries). Dismissing Cancel (Keep) leaves the pass alone; accepting it shows the Cancelled badge, strikes through the code, hides Share/Cancel, and survives a reload. A Resident who opens /gate directly gets 'Only gate staff can verify visitors'. No deprecated Expo packages were found in the new files.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/visitors/pre-approve", "issue": "A guest_name of only spaces ('   ') passes min_length=1 and is then stripped, so a pass is created with guest_name ''. Validate after strip, e.g. with a field_validator that raises when the stripped value is empty. Reference: server.py:2006,2082"},
+      {"endpoint": "POST /api/visitors/{id}/cancel", "issue": "Expired passes can still be cancelled (200) because the check only looks at the stored status 'active'. Low impact because the UI hides Cancel for expired passes. Reference: server.py:2103"},
+      {"endpoint": "POST /api/visitors/verify", "issue": "There is no rate limit or lockout for failed code guesses. Any guard account could try all 10^6 codes. Low risk because only gate staff can call it; consider throttling 404s per guard."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "visitors.tsx day/hour chips", "issue": "Selecting Tomorrow sets startHour=9. Switching back to Today keeps 9 even after 9 AM has passed, and that chip is filtered out, so nothing in 'From' looks selected while the summary shows a past start. Creating the pass then either errors with 'Arrival window is already over' or creates a pass that started in the past. Fix: when switching to Today, reset startHour to 'now' if the chosen hour is <= the current hour. Reference: app/visitors.tsx:229-241", "testID": "none", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Visitor Passes (/visitors)", "issues": [
+        "TextInput placeholders render in the same color as the input text (computed rgb(30,41,59)), so 'e.g. Ravi Kumar' and '+91 98765 43210' look like typed values. Add placeholderTextColor='#94A3B8'. Reference: app/visitors.tsx:204-220",
+        "The third day chip reads '20 Sun' (toLocaleDateString with weekday+day). Consider 'Sun 20' or 'Sun, Dec 20'. Reference: app/visitors.tsx:51",
+        "The header back button is 40x42, below the 44pt minimum (same on gate.tsx). Use padding 10 or minWidth/minHeight 44."
+      ]}
+    ],
+    "react_native_issues": [
+      {"component": "testID coverage", "issue": "visitors.tsx and gate.tsx have no testID props (inputs, chips, Create Pass, Share, Cancel, Verify & Allow, result cards). Tests have to select by text and placeholder. Reference: app/visitors.tsx, app/gate.tsx"}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_visitor_passes.py", "/app/backend/tests/get_tokens.py", "/app/test_reports/pytest/pytest_visitors.xml"],
+  "action_items": [
+    "LOW: Reject a guest_name that is empty after strip in PreApproveRequest (server.py:2006).",
+    "LOW: Add placeholderTextColor to the visitors.tsx TextInputs.",
+    "LOW: Reset startHour when switching to Today if the selected hour has already passed (visitors.tsx:229).",
+    "LOW: Make the back buttons in visitors.tsx and gate.tsx at least 44x44.",
+    "Optional: Block cancel on expired passes. Throttle failed verify attempts. Add testIDs to the visitor/gate screens."
+  ],
+  "critical_code_review_comments": [
+    "Backend logic is solid. It normalizes timezone-aware input to naive UTC, avoids code clashes among active and upcoming passes, returns derived statuses, appends entries for repeat use, and excludes _id from responses.",
+    "The verify reason is taken from candidates[0] (the most recently created pass with that code). That works, since codes only clash once older passes are expired or cancelled.",
+    "There is no index on visitor_passes.code / resident_id. Fine for now; add indexes if usage grows.",
+    "gate.tsx shows 'Please log in again' on 401 but does not navigate to login."
+  ],
+  "updated_files": ["/app/backend/tests/test_visitor_passes.py (new)", "/app/backend/tests/get_tokens.py (new)"],
+  "success_rate": {"backend": "95% (21/22)", "frontend": "100% of the requested flows work (minor design issues only)"},
+  "seed_data_creation": "Ran 1 OTP login each for admin, resident (Alex), staff (Bob) and security (Jane) with device_hash 'TEST_t1_device'. This added OTP records, auth logs and a pending 'unknown Device' row for each user. All TEST_ visitor passes were deleted by id afterwards (the collection is back to 0). No users were approved, rejected or changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `python /app/backend/tests/get_tokens.py` first (with EXPO_PUBLIC_BACKEND_URL exported). It caches tokens in /tmp/tokens.json, which avoids the OTP limit of 3 per 5 minutes. For the UI, set localStorage access_token, user_id, user_role and user_status='approved', then go to /dashboard, /visitors or /gate. Dialogs are window.alert/confirm. The gate input placeholder is '••••••'. Selectors: 'e.g. Ravi Kumar', '+91 98765 43210', and the button texts 'Create Pass', 'Verify & Allow', 'Share', 'Cancel'.",
+  "rca_of_issue": "Whitespace name: Pydantic's min_length runs before the handler's .strip(), so '   ' passes validation and is saved as ''."
+}

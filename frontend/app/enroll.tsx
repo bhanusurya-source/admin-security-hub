@@ -21,6 +21,7 @@ import Ionicons from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Device from 'expo-device';
+import { getDeviceId } from '@/src/utils/deviceId';
 import { Picker } from '@react-native-picker/picker';
 import axios from 'axios';
 
@@ -237,7 +238,7 @@ export default function Enroll() {
   };
 
   const getDeviceInfo = async () => {
-    const deviceId = await Device.osBuildId || Device.osInternalBuildId || 'unknown';
+    const deviceId = await getDeviceId();
     const platform = Platform.OS;
     const deviceName = Device.deviceName || 'Unknown Device';
     return { deviceId, platform, deviceName };
