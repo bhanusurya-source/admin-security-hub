@@ -19,6 +19,8 @@ import Ionicons from '@react-native-vector-icons/ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import QRCode from 'react-native-qrcode-svg';
+import { PASS_QR_PREFIX } from '@/src/utils/visitorPass';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
@@ -73,6 +75,7 @@ export default function Visitors() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [qrOpenId, setQrOpenId] = useState<string | null>(null);
 
   const authHeaders = async () => ({
     headers: { Authorization: `Bearer ${await AsyncStorage.getItem('access_token')}` },
@@ -315,6 +318,23 @@ export default function Visitors() {
                   )}
 
                   {usable && (
+                    <TouchableOpacity
+                      style={styles.qrToggle}
+                      onPress={() => setQrOpenId(qrOpenId === p.id ? null : p.id)}
+                      testID={`qr-toggle-${p.id}`}
+                    >
+                      <Ionicons name="qr-code-outline" size={18} color="#2563EB" />
+                      <Text style={styles.actionText}>{qrOpenId === p.id ? 'Hide QR code' : 'Show QR code'}</Text>
+                    </TouchableOpacity>
+                  )}
+                  {usable && qrOpenId === p.id && (
+                    <View style={styles.qrBox} testID={`qr-code-${p.id}`}>
+                      <QRCode value={`${PASS_QR_PREFIX}${p.code}`} size={180} />
+                      <Text style={styles.muted}>Guard scans this at the gate</Text>
+                    </View>
+                  )}
+
+                  {usable && (
                     <View style={styles.actions}>
                       <TouchableOpacity style={styles.actionButton} onPress={() => sharePass(p)}>
                         <Ionicons name="share-social-outline" size={18} color="#2563EB" />
@@ -422,6 +442,17 @@ const styles = StyleSheet.create({
   entryText: { fontSize: 13, color: '#065F46', flex: 1 },
   notArrived: { fontSize: 13, color: '#94A3B8', marginTop: 10, fontStyle: 'italic' },
   actions: { flexDirection: 'row', gap: 12, marginTop: 12 },
+  qrToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 12,
+    minHeight: 44,
+    borderRadius: 10,
+    backgroundColor: '#EFF6FF',
+  },
+  qrBox: { alignItems: 'center', gap: 8, paddingVertical: 16, backgroundColor: '#fff' },
   actionButton: {
     flex: 1,
     flexDirection: 'row',

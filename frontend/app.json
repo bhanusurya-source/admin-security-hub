@@ -11,7 +11,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.emergent.adminsecurityhub.d5dtuk",
       "infoPlist": {
-        "NSCameraUsageDescription": "CommunIDy uses your camera for secure face enrollment and login verification.",
+        "NSCameraUsageDescription": "Verify your face and scan guest passes",
         "NSPhotoLibraryUsageDescription": "CommunIDy may access your photo library for profile pictures.",
         "NSFaceIDUsageDescription": "CommunIDy uses Face ID for secure biometric authentication."
       }
@@ -47,7 +47,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "CommunIDy needs camera access for face enrollment and login.",
+          "cameraPermission": "Verify your face and scan guest passes",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

@@ -1,5 +1,5 @@
 import '@/src/utils/webAlert';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,18 +11,22 @@ import {
   Platform,
   ScrollView,
   Keyboard,
+  Modal,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { codeFromQr } from '@/src/utils/visitorPass';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
 type Result =
   | { ok: true; guest: string; phone?: string; resident?: string; apartment?: string; until: string; visits: number }
-  | { ok: false; reason: string };
+  | { ok: false; reason: string; locked?: boolean };
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -32,16 +36,20 @@ export default function Gate() {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [permission, requestPermission] = useCameraPermissions();
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [permissionPrompt, setPermissionPrompt] = useState(false);
+  const scanLock = useRef(false);
 
-  const verify = async () => {
-    if (code.length !== 6) return;
+  const verify = async (value: string) => {
+    if (value.length !== 6) return;
     Keyboard.dismiss();
     setLoading(true);
     try {
       const token = await AsyncStorage.getItem('access_token');
       const res = await axios.post(
         `${BACKEND_URL}/api/visitors/verify`,
-        { code },
+        { code: value },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       const p = res.data.pass;
@@ -61,11 +69,44 @@ export default function Gate() {
         status === 401
           ? 'Please log in again'
           : error.response?.data?.detail || 'Could not reach the server. Try again.';
-      setResult({ ok: false, reason });
+      setResult({ ok: false, reason, locked: status === 429 });
     } finally {
       setLoading(false);
     }
   };
+
+  const openScanner = async () => {
+    setResult(null);
+    if (permission?.granted) {
+      scanLock.current = false;
+      setScannerOpen(true);
+      return;
+    }
+    setPermissionPrompt(true);
+  };
+
+  const allowCamera = async () => {
+    const res = await requestPermission();
+    if (res.granted) {
+      setPermissionPrompt(false);
+      scanLock.current = false;
+      setScannerOpen(true);
+    }
+  };
+
+  const onScanned = ({ data }: { data: string }) => {
+    if (scanLock.current) return;
+    scanLock.current = true;
+    setScannerOpen(false);
+    const scanned = codeFromQr(data);
+    if (!scanned) {
+      setResult({ ok: false, reason: 'This QR code is not a CommunIDy visitor pass' });
+      return;
+    }
+    verify(scanned);
+  };
+
+  const blocked = permission && !permission.granted && !permission.canAskAgain;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -81,7 +122,17 @@ export default function Gate() {
         </View>
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={styles.subtitle}>Enter the guest's 6-digit pass code</Text>
+          <TouchableOpacity style={styles.scanButton} onPress={openScanner} disabled={loading} testID="scan-qr-button">
+            <Ionicons name="qr-code" size={24} color="#fff" />
+            <Text style={styles.verifyText}>Scan Guest QR</Text>
+          </TouchableOpacity>
+
+          <View style={styles.dividerRow}>
+            <View style={styles.divider} />
+            <Text style={styles.dividerText}>or type the 6-digit code</Text>
+            <View style={styles.divider} />
+          </View>
+
           <TextInput
             style={styles.codeInput}
             value={code}
@@ -93,14 +144,15 @@ export default function Gate() {
             maxLength={6}
             placeholder="••••••"
             placeholderTextColor="#CBD5E1"
-            onSubmitEditing={verify}
-            autoFocus
+            onSubmitEditing={() => verify(code)}
+            testID="gate-code-input"
           />
 
           <TouchableOpacity
             style={[styles.verifyButton, code.length !== 6 && styles.verifyDisabled]}
-            onPress={verify}
+            onPress={() => verify(code)}
             disabled={code.length !== 6 || loading}
+            testID="gate-verify-button"
           >
             {loading ? (
               <ActivityIndicator color="#fff" />
@@ -113,7 +165,7 @@ export default function Gate() {
           </TouchableOpacity>
 
           {result && result.ok && (
-            <View style={[styles.result, styles.resultOk]}>
+            <View style={[styles.result, styles.resultOk]} testID="gate-result-allowed">
               <Ionicons name="checkmark-circle" size={56} color="#059669" />
               <Text style={styles.resultTitleOk}>Allowed In</Text>
               <Text style={styles.guest}>{result.guest}</Text>
@@ -128,14 +180,57 @@ export default function Gate() {
           )}
 
           {result && !result.ok && (
-            <View style={[styles.result, styles.resultBad]}>
-              <Ionicons name="close-circle" size={56} color="#DC2626" />
-              <Text style={styles.resultTitleBad}>Not Allowed</Text>
+            <View style={[styles.result, styles.resultBad]} testID="gate-result-denied">
+              <Ionicons name={result.locked ? 'lock-closed' : 'close-circle'} size={56} color="#DC2626" />
+              <Text style={styles.resultTitleBad}>{result.locked ? 'Gate Check Locked' : 'Not Allowed'}</Text>
               <Text style={styles.detail}>{result.reason}</Text>
             </View>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal visible={permissionPrompt} transparent animationType="fade" onRequestClose={() => setPermissionPrompt(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Ionicons name="camera" size={40} color="#2563EB" />
+            <Text style={styles.modalTitle}>Camera needed to scan</Text>
+            <Text style={styles.detail}>
+              Allow the camera so you can scan a guest's QR pass in one go. You can always type the code instead.
+            </Text>
+            {blocked ? (
+              <TouchableOpacity style={styles.modalPrimary} onPress={() => Linking.openSettings()}>
+                <Text style={styles.verifyText}>Open Settings</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity style={styles.modalPrimary} onPress={allowCamera}>
+                <Text style={styles.verifyText}>Allow Camera</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={styles.modalSecondary} onPress={() => setPermissionPrompt(false)}>
+              <Text style={styles.modalSecondaryText}>Not now</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={scannerOpen} animationType="slide" onRequestClose={() => setScannerOpen(false)}>
+        <View style={styles.scanner}>
+          <CameraView
+            style={StyleSheet.absoluteFill}
+            facing="back"
+            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            onBarcodeScanned={onScanned}
+          />
+          <SafeAreaView style={styles.scannerOverlay} pointerEvents="box-none">
+            <Text style={styles.scannerHint}>Point at the guest's QR code</Text>
+            <View style={styles.scanFrame} />
+            <TouchableOpacity style={styles.scannerClose} onPress={() => setScannerOpen(false)}>
+              <Ionicons name="close" size={28} color="#fff" />
+              <Text style={styles.verifyText}>Close</Text>
+            </TouchableOpacity>
+          </SafeAreaView>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -143,10 +238,21 @@ export default function Gate() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 },
-  backButton: { padding: 8, marginRight: 8 },
+  backButton: { padding: 10, marginRight: 8, minWidth: 44, minHeight: 44 },
   title: { fontSize: 24, fontWeight: 'bold', color: '#1E293B' },
   content: { padding: 24, alignItems: 'stretch' },
-  subtitle: { fontSize: 16, color: '#64748B', textAlign: 'center', marginBottom: 16 },
+  scanButton: {
+    backgroundColor: '#2563EB',
+    borderRadius: 14,
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 20 },
+  divider: { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
+  dividerText: { color: '#64748B', fontSize: 14 },
   codeInput: {
     fontSize: 40,
     fontWeight: '800',
@@ -178,4 +284,39 @@ const styles = StyleSheet.create({
   resultTitleBad: { fontSize: 22, fontWeight: '800', color: '#B91C1C', marginTop: 4 },
   guest: { fontSize: 20, fontWeight: '700', color: '#1E293B', marginTop: 8 },
   detail: { fontSize: 15, color: '#475569', textAlign: 'center' },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', padding: 24 },
+  modalCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, alignItems: 'center', gap: 12 },
+  modalTitle: { fontSize: 20, fontWeight: '700', color: '#1E293B' },
+  modalPrimary: {
+    backgroundColor: '#2563EB',
+    borderRadius: 12,
+    minHeight: 50,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+  },
+  modalSecondary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  modalSecondaryText: { color: '#64748B', fontSize: 16, fontWeight: '600' },
+  scanner: { flex: 1, backgroundColor: '#000' },
+  scannerOverlay: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 32 },
+  scannerHint: {
+    color: '#fff',
+    fontSize: 17,
+    fontWeight: '600',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  scanFrame: { width: 240, height: 240, borderWidth: 3, borderColor: '#fff', borderRadius: 20 },
+  scannerClose: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingHorizontal: 20,
+    minHeight: 50,
+    borderRadius: 25,
+  },
 });

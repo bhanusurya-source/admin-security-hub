@@ -2001,6 +2001,8 @@ async def get_user_profile(current_user: dict = Depends(get_current_user)):
 # ==================== VISITOR PASSES ====================
 
 GUARD_ROLES = {UserRole.ADMIN, UserRole.STAFF, UserRole.SECURITY}
+GATE_MAX_FAILURES = 3
+GATE_LOCK_MINUTES = 15
 
 class PreApproveRequest(BaseModel):
     guest_name: str = Field(min_length=1, max_length=80)
@@ -2114,9 +2116,39 @@ async def verify_visitor(request: VisitorVerifyRequest, current_user: dict = Dep
     if not re.fullmatch(r"\d{6}", code):
         raise HTTPException(status_code=400, detail="Enter the 6-digit code")
     now = datetime.utcnow()
+
+    # Lock gate checking for this guard after repeated wrong codes
+    lock = await db.gate_locks.find_one({"guard_id": current_user["id"]})
+    if lock and lock["locked_until"] > now:
+        minutes = max(1, int((lock["locked_until"] - now).total_seconds() // 60) + 1)
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many wrong codes. Gate check is locked for {minutes} more minute{'s' if minutes != 1 else ''}.",
+        )
+
     candidates = await db.visitor_passes.find({"code": code}).sort("created_at", -1).to_list(20)
     if not candidates:
-        raise HTTPException(status_code=404, detail="No pass found for this code")
+        since = now - timedelta(minutes=GATE_LOCK_MINUTES)
+        if lock and lock.get("locked_until") and lock["locked_until"] > since:
+            since = lock["locked_until"]  # only count failures after the last lock ended
+        await db.gate_failures.insert_one({"guard_id": current_user["id"], "code": code, "at": now})
+        failures = await db.gate_failures.count_documents({"guard_id": current_user["id"], "at": {"$gt": since}})
+        if failures >= GATE_MAX_FAILURES:
+            await db.gate_locks.update_one(
+                {"guard_id": current_user["id"]},
+                {"$set": {"locked_until": now + timedelta(minutes=GATE_LOCK_MINUTES), "guard_name": current_user.get("name")}},
+                upsert=True,
+            )
+            logger.warning(f"Gate check locked for guard {current_user['id']} after {failures} wrong codes")
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many wrong codes. Gate check is locked for {GATE_LOCK_MINUTES} minutes.",
+            )
+        left = GATE_MAX_FAILURES - failures
+        raise HTTPException(
+            status_code=404,
+            detail=f"No pass found for this code. {left} attempt{'s' if left != 1 else ''} left before lock.",
+        )
     p = next((c for c in candidates if c["status"] == "active" and c["valid_from"] <= now <= c["valid_until"]), None)
     if not p:
         latest = candidates[0]
@@ -2132,6 +2164,50 @@ async def verify_visitor(request: VisitorVerifyRequest, current_user: dict = Dep
     await db.visitor_passes.update_one({"id": p["id"]}, {"$push": {"entries": entry}})
     p.setdefault("entries", []).append(entry)
     return {"success": True, "allowed": True, "pass": _pass_out(p)}
+
+@api_router.get("/admin/visitors/log")
+async def admin_visitor_log(
+    date: str,
+    tz_offset: int = 0,
+    current_user: dict = Depends(get_current_admin),
+):
+    """Every guest entry on a given local day. tz_offset = JS getTimezoneOffset() in minutes."""
+    try:
+        local_midnight = datetime.strptime(date, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Date must be YYYY-MM-DD")
+    if not -840 <= tz_offset <= 840:
+        raise HTTPException(status_code=400, detail="Invalid timezone offset")
+    start = local_midnight + timedelta(minutes=tz_offset)
+    end = start + timedelta(days=1)
+
+    pipeline = [
+        {"$match": {"entries.at": {"$gte": start, "$lt": end}}},
+        {"$unwind": "$entries"},
+        {"$match": {"entries.at": {"$gte": start, "$lt": end}}},
+        {"$sort": {"entries.at": -1}},
+        {"$limit": 500},
+    ]
+    rows = await db.visitor_passes.aggregate(pipeline).to_list(500)
+    entries = [
+        {
+            "pass_id": r["id"],
+            "guest_name": r["guest_name"],
+            "guest_phone": r.get("guest_phone"),
+            "resident_name": r.get("resident_name"),
+            "apartment": r.get("apartment"),
+            "guard_name": r["entries"].get("guard_name"),
+            "at": _iso(r["entries"]["at"]),
+        }
+        for r in rows
+    ]
+    return {
+        "success": True,
+        "date": date,
+        "total_entries": len(entries),
+        "unique_guests": len({e["pass_id"] for e in entries}),
+        "entries": entries,
+    }
 
 
 # Include router

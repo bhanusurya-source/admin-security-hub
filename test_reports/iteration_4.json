@@ -1,0 +1,45 @@
+{
+  "summary": "Tested Guest QR codes, the Admin Visitor Log and the gate code lockout on the backend and frontend (web preview, 390x844). Backend: 38/38 pytest cases pass (16 new plus the 22 from iteration 3, which now all pass, so the whitespace guest_name bug is fixed). Visitor Log: Staff, Security and Resident get 403, no token gets 401/403, a bad date (2026-13-01, 21-12-2026, abc, 2026-02-30) gets 400, tz_offset 5000 gets 400, and a missing date gets 422. Today's entries appear after a guard verifies a pass (2 entries, 1 unique guest, guard/resident names, newest first, no _id). An entry from 2 days earlier is left out of today and shows on its own day. tz_offset shifts the day window correctly for UTC-5 and IST. Lockout: wrong code 1 gives 404 with '2 attempts left', wrong code 2 gives '1 attempt left', wrong code 3 gives 429. While locked, a VALID code also gets 429 ('15 more minutes'). The lock is per guard (Admin could still verify while Security was locked). After a lock ends the counter resets. Cancelled and expired real codes give 403 and do not count toward the lock. A valid code in between neither resets nor adds to the count. Frontend: all requested flows work. On /visitors, 'Show QR code' appears only on the Active pass (not Cancelled or Expired) and renders an SVG QR. Decoding the screenshot with OpenCV gave exactly 'COMMUNIDY-PASS:885776'. 'Hide QR code' removes it. On /gate, 'Scan Guest QR' opens the 'Camera needed to scan' modal and 'Not now' closes it. 'Allow Camera' opened the scanner with headless Chrome's fake camera, and Close dismisses it. Live QR decoding through the camera could not be tested headless. Typing the code and tapping Verify & Allow shows 'Allowed In'. Three wrong codes show 'Not Allowed ... 2 attempts left', then '1 attempt left', then the red 'Gate Check Locked' card. A valid code while locked also shows Locked. The dashboard shows the Visitor Log button only for Admin (not Staff, Security or Resident). /visitor-log shows Today with 1 Entries / 1 Guests and a row with time, guest, 'Unit … · resident' and 'Let in by Bob Staff'. Next is disabled on Today, Prev loads 'Sun, Dec 20, 2026' with yesterday's entry, an empty day shows 'No guests entered on this day.', and Next goes back to Today. When Staff opens /visitor-log directly it shows 'Admin access required'. No page errors. No deprecated Expo packages were found (expo-camera ~58 CameraView is used, not expo-barcode-scanner).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/visitors/verify (gate_failures)", "issue": "gate_failures documents are never deleted, so the collection grows without limit. Add a TTL index on 'at' (e.g. expireAfterSeconds=86400) and an index on guard_id for gate_failures and gate_locks. Reference: server.py:2134"},
+      {"endpoint": "POST /api/visitors/{id}/cancel", "issue": "(Carried over from iteration 3) Expired passes can still be cancelled. Low impact."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "gate.tsx lock state", "issue": "The 'Gate Check Locked' card is only the result of the last request. Typing in the code input clears it (setResult(null) in onChangeText), and Verify & Allow and Scan Guest QR stay enabled, so a locked guard can keep scanning or typing and only learns again that they are locked after each attempt. Consider keeping a lockedUntil state from the 429 response: disable the input and buttons and show a countdown. Reference: app/gate.tsx:139-142,72", "testID": "gate-result-denied", "priority": "LOW"},
+      {"component": "gate.tsx Allow Camera", "issue": "If the user denies permission but can still be asked again, allowCamera does nothing visible and the modal just stays open. Show a short hint. Also, Linking.openSettings() is not supported on web. Reference: app/gate.tsx:88-95,201", "testID": "scan-qr-button", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Visitor Passes (/visitors)", "issues": ["(Carried over from iteration 3) The TextInputs still have no placeholderTextColor, so 'e.g. Ravi Kumar' and '+91 98765 43210' look like typed values. Reference: app/visitors.tsx:209,218"]}
+    ],
+    "react_native_issues": [
+      {"component": "testID coverage", "issue": "The Share/Cancel buttons and the gate modal buttons (Allow Camera / Not now / Open Settings / scanner Close) have no testID. The visitor-log back button and the dashboard Visitor Passes/Gate Check buttons have none either. Reference: app/visitors.tsx:339-345, app/gate.tsx:201-229"}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_gate_lock_and_visitor_log.py", "/app/backend/tests/test_visitor_passes.py", "/app/backend/tests/get_tokens.py", "/app/test_reports/pytest/pytest_gate_log.xml"],
+  "action_items": [
+    "LOW: Add a TTL index on gate_failures.at, plus guard_id indexes on gate_failures and gate_locks (startup).",
+    "LOW: gate.tsx should keep the locked state until locked_until: disable the input, Verify and Scan, and show the remaining time.",
+    "LOW: gate.tsx should give feedback when camera permission is denied, and hide or guard Open Settings on web.",
+    "LOW: Add placeholderTextColor='#94A3B8' to the visitors.tsx inputs (still open from iteration 3).",
+    "Optional: Add testIDs to the modal and scanner buttons and to Share/Cancel."
+  ],
+  "critical_code_review_comments": [
+    "The lockout logic is correct. Format validation (400) runs before the lock check, so it never counts. The lock check runs before the code lookup, so valid codes are also blocked. Failures are counted from max(now-15m, last locked_until), so the counter resets after a lock ends. Only codes with no matching pass count, so cancelled and expired codes do not.",
+    "The minute display uses int(secs//60)+1. It shows 15 right after locking, which is fine.",
+    "visitor-log.tsx has no request cancellation or stale-response guard, so tapping Prev/Next quickly could let an older response overwrite a newer day. Minor.",
+    "The tz_offset handling in the log (start = local_midnight + offset) matches JS getTimezoneOffset semantics. Verified for +300 and -330.",
+    "QR content is produced by PASS_QR_PREFIX + code and parsed by a strict regex in codeFromQr. Non-CommunIDy QRs show 'This QR code is not a CommunIDy visitor pass'. The parsing was reviewed in code; it could not be tested with a real camera."
+  ],
+  "updated_files": ["/app/backend/tests/test_gate_lock_and_visitor_log.py (new)"],
+  "success_rate": {"backend": "100% (38/38)", "frontend": "100% of the requested flows (only minor UX issues)"},
+  "seed_data_creation": "Created TEST_ passes through the API and some directly in Mongo (an entry from another day, an expired pass, a tz test pass). All were deleted by id, and visitor_passes is back to 0. At the start, Bob Staff already had a gate_locks doc (locked until 01:38Z, 3 failures), most likely from E1's own testing. It was removed during cleanup. gate_locks and gate_failures are now empty for all guards. Ran 1 OTP login each for admin, resident, staff and security (device_hash TEST_t1_device). No users were changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `EXPO_PUBLIC_BACKEND_URL=... python /app/backend/tests/get_tokens.py` first (it caches /tmp/tokens.json). The lockout tests use Jane Security and clean gate_locks/gate_failures for security, admin and staff in teardown. For the UI, set localStorage access_token, user_id, user_role and user_status='approved'. testIDs: qr-toggle-<id>, qr-code-<id>, scan-qr-button, gate-code-input, gate-verify-button, gate-result-allowed, gate-result-denied, visitor-log-button, visitor-log-prev/next/day/row. Headless Chrome's fake camera lets the CameraView scanner open on web.",
+  "rca_of_issue": "None blocking."
+}

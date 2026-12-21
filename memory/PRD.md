@@ -14,3 +14,6 @@
 - POST /api/visitors/pre-approve, GET /api/visitors/my, POST /api/visitors/{id}/cancel (owner only), POST /api/visitors/verify (Admin/Staff/Security only)
 - 6-digit code, reusable within arrival window, entries logged with guard name
 - Screens: app/visitors.tsx (residents create/share/cancel, see arrivals), app/gate.tsx (guard one-tap verify); buttons on dashboard
+- QR: pass card "Show QR code" (value COMMUNIDY-PASS:<code>); gate.tsx "Scan Guest QR" with expo-camera + permission flow; typing still works
+- GET /api/admin/visitors/log?date=YYYY-MM-DD&tz_offset=<min> (admin only) + app/visitor-log.tsx (Admin dashboard button)
+- Gate lock: 3 wrong (unknown) codes within 15 min -> guard locked 15 min (429); collections gate_failures, gate_locks

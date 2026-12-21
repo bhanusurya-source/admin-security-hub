@@ -242,6 +242,18 @@ export default function Dashboard() {
               </TouchableOpacity>
             )}
 
+            {profile.role === 'Admin' && (
+              <TouchableOpacity
+                style={[styles.adminPanelButton, { backgroundColor: '#7C3AED' }]}
+                onPress={() => router.push('/visitor-log')}
+                testID="visitor-log-button"
+              >
+                <Ionicons name="list" size={20} color="#fff" />
+                <Text style={styles.adminPanelButtonText}>Visitor Log</Text>
+                <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.8)" />
+              </TouchableOpacity>
+            )}
+
             {/* Admin Panel Button - Only visible for Admin users */}
             {profile.role === 'Admin' && (
               <TouchableOpacity 
