@@ -84,3 +84,6 @@ android-sdk/
 # Local environment overrides (keep .env files for deployment)
 .env.local
 .env.*.local
+.env
+.env.*
+*.env
