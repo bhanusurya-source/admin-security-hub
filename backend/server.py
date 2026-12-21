@@ -2009,6 +2009,32 @@ class PreApproveRequest(BaseModel):
     guest_phone: Optional[str] = Field(default=None, max_length=20)
     valid_from: datetime
     valid_until: datetime
+    pass_type: str = Field(default="one_time", pattern="^(one_time|weekly)$")
+    weekdays: Optional[List[int]] = None  # 0=Mon .. 6=Sun (weekly only)
+    daily_start: Optional[str] = None  # "HH:MM" local time (weekly only)
+    daily_end: Optional[str] = None
+    tz_offset: int = 0  # JS getTimezoneOffset() in minutes
+
+WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+def _hhmm_to_min(v: str) -> int:
+    m = re.fullmatch(r"([01]\d|2[0-3]):([0-5]\d)", v or "")
+    if not m:
+        raise HTTPException(status_code=400, detail="Daily times must be HH:MM")
+    return int(m.group(1)) * 60 + int(m.group(2))
+
+def _weekly_open_now(p: dict, now: datetime) -> bool:
+    local = now - timedelta(minutes=p.get("tz_offset", 0))
+    minutes = local.hour * 60 + local.minute
+    return (
+        local.weekday() in p.get("weekdays", [])
+        and _hhmm_to_min(p["daily_start"]) <= minutes < _hhmm_to_min(p["daily_end"])
+    )
+
+def _pass_open_now(p: dict, now: datetime) -> bool:
+    if p["status"] != "active" or not (p["valid_from"] <= now <= p["valid_until"]):
+        return False
+    return p.get("pass_type") != "weekly" or _weekly_open_now(p, now)
 
 class VisitorVerifyRequest(BaseModel):
     code: str
@@ -2041,6 +2067,10 @@ def _pass_out(p: dict) -> dict:
         "status": status,
         "entries": [{"at": _iso(e["at"]), "guard_name": e.get("guard_name")} for e in p.get("entries", [])],
         "created_at": _iso(p.get("created_at")),
+        "pass_type": p.get("pass_type", "one_time"),
+        "weekdays": p.get("weekdays"),
+        "daily_start": p.get("daily_start"),
+        "daily_end": p.get("daily_end"),
     }
 
 async def get_current_approved_user(user: dict = Depends(get_current_user)):
@@ -2063,7 +2093,18 @@ async def pre_approve_visitor(request: PreApproveRequest, current_user: dict = D
         raise HTTPException(status_code=400, detail="Arrival window end must be after its start")
     if valid_until <= datetime.utcnow():
         raise HTTPException(status_code=400, detail="Arrival window is already over")
-    if valid_until - valid_from > timedelta(days=7):
+    weekly = request.pass_type == "weekly"
+    if weekly:
+        if valid_until - valid_from > timedelta(days=186):
+            raise HTTPException(status_code=400, detail="A weekly pass can last at most 6 months")
+        days = sorted(set(request.weekdays or []))
+        if not days or any(d < 0 or d > 6 for d in days):
+            raise HTTPException(status_code=400, detail="Pick at least one weekday")
+        if _hhmm_to_min(request.daily_end) <= _hhmm_to_min(request.daily_start):
+            raise HTTPException(status_code=400, detail="Daily end time must be after the start time")
+        if not -840 <= request.tz_offset <= 840:
+            raise HTTPException(status_code=400, detail="Invalid timezone offset")
+    elif valid_until - valid_from > timedelta(days=7):
         raise HTTPException(status_code=400, detail="Arrival window can be at most 7 days")
 
     # Code must be unique among passes that are still usable
@@ -2090,7 +2131,15 @@ async def pre_approve_visitor(request: PreApproveRequest, current_user: dict = D
         "status": "active",
         "entries": [],
         "created_at": datetime.utcnow(),
+        "pass_type": request.pass_type,
     }
+    if weekly:
+        visitor_pass.update({
+            "weekdays": days,
+            "daily_start": request.daily_start,
+            "daily_end": request.daily_end,
+            "tz_offset": request.tz_offset,
+        })
     await db.visitor_passes.insert_one(visitor_pass)
     return {"success": True, "pass": _pass_out(visitor_pass)}
 
@@ -2149,11 +2198,14 @@ async def verify_visitor(request: VisitorVerifyRequest, current_user: dict = Dep
             status_code=404,
             detail=f"No pass found for this code. {left} attempt{'s' if left != 1 else ''} left before lock.",
         )
-    p = next((c for c in candidates if c["status"] == "active" and c["valid_from"] <= now <= c["valid_until"]), None)
+    p = next((c for c in candidates if _pass_open_now(c, now)), None)
     if not p:
         latest = candidates[0]
         if latest["status"] == "cancelled":
             reason = "This pass was cancelled by the resident"
+        elif latest.get("pass_type") == "weekly" and latest["valid_from"] <= now <= latest["valid_until"]:
+            days = ", ".join(WEEKDAY_NAMES[d] for d in latest.get("weekdays", []))
+            reason = f"Not allowed right now. This weekly pass works {days}, {latest['daily_start']}–{latest['daily_end']}"
         elif now < latest["valid_from"]:
             reason = f"Too early. Pass is valid from {_iso(latest['valid_from'])}"
         else:

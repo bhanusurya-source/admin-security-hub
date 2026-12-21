@@ -1,0 +1,45 @@
+{
+  "summary": "Tested Weekly visitor passes and the Visitor Log CSV Export on the backend and frontend (web preview, 390x844, browser TZ UTC). Backend: 65/65 pytest cases pass (27 new in test_weekly_passes.py plus 38 regression tests from iterations 3-4). Weekly validation: these all get 400: empty or missing weekdays, weekday 7/-1/9, end<=start (11:00-07:00, 09:00-09:00), bad HH:MM (7:00, 24:00, 07:60, abc, null end), more than 184 days, and tz 900. An unknown pass_type gets 422. Exactly 184 days gets 200. A valid pass gets 200 with pass_type=weekly, weekdays deduped and sorted, daily_start/end, and no _id. Weekly verify: allowed in the current UTC weekday and hour window, and a repeat verify by another guard adds a 2nd entry. The IST tz_offset (-330) is honored. Another weekday or outside the hours gets 403 'Not allowed right now. This weekly pass works Tue, Wed, 00:00–23:59'. These 403s never count toward the gate lock (4x gave 403, never 429). A cancelled weekly pass gets 403 'cancelled'. A weekly pass that has not started gets 403 'Too early'. One-time regression: pass_type defaults to one_time, weekly fields are null, and the 7-day cap still applies. Frontend: the Weekly toggle shows the Days, Daily from, Daily until and Pass ends after pickers. The defaults are Mon-Sat, 7 AM-11 AM and 1 month. Toggling days, picking from/until hours and picking the end preset all update the summary live. Daily until only lists hours after Daily from, and picking a from at or after the until moves the until to from+1. Create Pass gives a card with the purple 'Weekly' badge and 'Every Mon, Tue, Thu, Fri, Sun · 7 AM–11 AM · until Jan 21, 2027'. Show QR renders an SVG. Cancel works and shows Weekly + Cancelled. With zero days the 'Pick days' alert appears. The one-time flow still works (Tomorrow, 2 hr gives an Upcoming card). On Gate, a staff member entering a weekly code on the wrong day sees the weekly reason. Visitor Log: Export (99x44) is disabled with 0 entries and clicking it gives no download. After the guard verified 2 passes, Export downloaded visitor-log-2026-12-21.csv with a UTF-8 BOM, the correct header 'Date,Time,Guest,Guest Phone,Unit,Resident,Let in by', 2 rows, and correct quoting of 'TEST_Ravi \"RK\", Jr'. Going to the previous empty day disables Export again. No page errors. Found 1 real bug: the '6 months' preset fails with a 400 when the pass is created in July or August.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/visitors/pre-approve (weekly)", "issue": "The 184-day cap rejects the frontend's own '6 months' preset in some months. weeklyEnd() does setMonth(+6) and then setHours(23,59,59). Jul→Jan and Aug→Feb/Mar span 184 days plus the rest of the creation day, which is more than 184 days and returns 400 'A weekly pass can last at most 6 months'. Reproduced: valid_from 2027-07-15T10:00Z, until 2028-01-15T23:59:59Z gives 400. 2027-08-31 to 2028-03-02T23:59:59Z gives 400. December works (182 days). Fix: allow 186 days on the backend, or clamp valid_until on the frontend. Reference: server.py:2098, visitors.tsx:108-115"},
+      {"endpoint": "POST /api/visitors/pre-approve (weekly)", "issue": "An out-of-range weekday (e.g. 7) returns the misleading message 'Pick at least one weekday'. It should say 'Weekdays must be 0-6'. Reference: server.py:2101-2102"},
+      {"endpoint": "POST /api/visitors/verify (weekly)", "issue": "The 403 reason shows 24h times '07:00–11:00', while the resident card and share text show '7 AM–11 AM'. This is inconsistent but cosmetic. Overnight windows (e.g. a night driver 22:00-06:00) are not possible because end must be after start."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "visitors.tsx weekly summary", "issue": "With all days deselected, the summary reads 'Every  · 7 AM–11 AM · until …'. Show 'Pick at least one day' instead. The Create button alert does work. Reference: visitors.tsx:53-56,374-381", "testID": "pass-type-weekly", "priority": "LOW"},
+      {"component": "visitor-log.tsx CSV", "issue": "There is no CSV/formula-injection guard. A guest_name starting with = + - @ is written raw, and Excel will run it. Phone numbers like '+919876543210' with no spaces will be read by Excel as a formula/number (scientific notation, leading + lost). Prefix such cells with a ' or wrap them as =\"…\". Reference: src/utils/csvExport.ts:5-8", "testID": "visitor-log-export", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Visitor Passes (/visitors)", "issues": ["The 'Weekly (maid, driver)' toggle label wraps to 2 lines at 390px, while 'One-time visit' is on 1 line. Consider a shorter label or a smaller font.", "(Carried over) The TextInputs have no placeholderTextColor, so 'e.g. Ravi Kumar' and '+91 98765 43210' still look like typed values (visible in the screenshots). Reference: visitors.tsx:259-275", "The weekly pickers only cover 6 AM–10 PM (HOURS). Early-morning (5 AM) and late-night staff cannot be configured."]}
+    ],
+    "react_native_issues": [
+      {"component": "testID coverage", "issue": "Chip (days, hours, end presets, arrival day), Create Pass, Share and Cancel have no testID, so tests have to select them by text. Reference: visitors.tsx:386,465-472,485-490"}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_weekly_passes.py", "/app/backend/tests/test_visitor_passes.py", "/app/backend/tests/test_gate_lock_and_visitor_log.py", "/app/test_reports/pytest/pytest_weekly.xml"],
+  "action_items": [
+    "MEDIUM: Fix the 6-month weekly preset failing with a 400 when created in Jul/Aug. Raise the backend cap to 186 days, or clamp weeklyEnd() so it is at most valid_from+184d (server.py:2098 / visitors.tsx:108).",
+    "LOW: Return a clear 400 message for an out-of-range weekday (server.py:2101).",
+    "LOW: Sanitize CSV cells starting with = + - @ in csvExport.ts (formula injection, and phone numbers mangled in Excel).",
+    "LOW: Show a 'Pick at least one day' hint in the weekly summary when no days are selected.",
+    "LOW: Add placeholderTextColor to the visitors.tsx inputs, and testIDs to the Chip, Create Pass, Share and Cancel buttons."
+  ],
+  "critical_code_review_comments": [
+    "Weekly verify logic is correct: local = utc - tz_offset, then weekday in list and start<=min<end (end-exclusive). Wrong-window codes return 403 and are not counted as failures.",
+    "tz_offset is captured once at creation, so a DST change during a 6-month pass will shift the window by 1h in DST regions. This does not matter for IST.",
+    "Export uses the entries already loaded in state, so it is capped at the backend limit of 500 per day. The native path (expo-file-system File/Paths + expo-sharing) was reviewed in code only. It could not be run on web.",
+    "No deprecated Expo packages were found. expo-file-system ~58 uses the new File API correctly. expo-sharing ~58."
+  ],
+  "updated_files": ["/app/backend/tests/test_weekly_passes.py (new)"],
+  "success_rate": {"backend": "100% (65/65); 1 preset/cap mismatch bug found by a manual probe", "frontend": "100% of the requested flows"},
+  "seed_data_creation": "Created TEST_ passes through the API and the UI. All were deleted by id, and visitor_passes is back to 0. gate_locks and gate_failures were cleaned for staff, security and admin (all 0). No users were changed. Reused the cached /tmp/tokens.json and made no new OTP requests.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `EXPO_PUBLIC_BACKEND_URL=... python /app/backend/tests/get_tokens.py` first. For the UI, set localStorage access_token, user_id, user_role and user_status='approved'. The headless browser TZ is UTC (offset 0). Weekly chips have no testID: use get_by_text('Mon', exact=True), and use .last for 'Daily until' hours. The Export download can be captured with page.expect_download.",
+  "rca_of_issue": "6-month failure: the frontend computes the end as calendar +6 months at 23:59:59 local. Calendar months Jul-Dec and Aug-Jan add up to 184 days, so adding the rest of the day goes over the backend's strict 184-day timedelta check."
+}

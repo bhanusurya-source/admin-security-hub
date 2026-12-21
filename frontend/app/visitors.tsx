@@ -33,7 +33,30 @@ interface VisitorPass {
   valid_until: string;
   status: 'active' | 'upcoming' | 'expired' | 'cancelled';
   entries: { at: string; guard_name?: string }[];
+  pass_type?: 'one_time' | 'weekly';
+  weekdays?: number[];
+  daily_start?: string;
+  daily_end?: string;
 }
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const END_PRESETS = [
+  { label: '2 weeks', days: 14 },
+  { label: '1 month', months: 1 },
+  { label: '3 months', months: 3 },
+  { label: '6 months', months: 6 },
+];
+
+const hhmm = (h: number) => `${String(h).padStart(2, '0')}:00`;
+const hhmmLabel = (v?: string) => (v ? hourLabel(parseInt(v.slice(0, 2), 10)) : '');
+
+const weeklySummary = (p: VisitorPass) =>
+  `Every ${(p.weekdays || []).map((d) => WEEKDAYS[d]).join(', ')} · ${hhmmLabel(p.daily_start)}–${hhmmLabel(
+    p.daily_end
+  )} · until ${new Date(p.valid_until).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+
+const windowSummary = (p: VisitorPass) =>
+  p.pass_type === 'weekly' ? weeklySummary(p) : `${fmt(p.valid_from)} – ${fmt(p.valid_until)}`;
 
 const DURATIONS = [1, 2, 4, 8, 24];
 const HOURS = Array.from({ length: 17 }, (_, i) => i + 6); // 6 AM – 10 PM
@@ -76,6 +99,23 @@ export default function Visitors() {
   const [refreshing, setRefreshing] = useState(false);
   const [creating, setCreating] = useState(false);
   const [qrOpenId, setQrOpenId] = useState<string | null>(null);
+  const [passType, setPassType] = useState<'one_time' | 'weekly'>('one_time');
+  const [weekdays, setWeekdays] = useState<number[]>([0, 1, 2, 3, 4, 5]);
+  const [dailyFrom, setDailyFrom] = useState(7);
+  const [dailyTo, setDailyTo] = useState(11);
+  const [endPreset, setEndPreset] = useState(1);
+
+  const weeklyEnd = () => {
+    const d = new Date();
+    const preset = END_PRESETS[endPreset];
+    if (preset.days) d.setDate(d.getDate() + preset.days);
+    else d.setMonth(d.getMonth() + (preset.months || 0));
+    d.setHours(23, 59, 59, 0);
+    return d;
+  };
+
+  const toggleWeekday = (d: number) =>
+    setWeekdays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d].sort()));
 
   const authHeaders = async () => ({
     headers: { Authorization: `Bearer ${await AsyncStorage.getItem('access_token')}` },
@@ -118,7 +158,7 @@ export default function Visitors() {
   const sharePass = async (p: VisitorPass) => {
     const message =
       `Hi ${p.guest_name}, your CommunIDy gate pass code is ${p.code}.\n` +
-      `Valid: ${fmt(p.valid_from)} – ${fmt(p.valid_until)}.\n` +
+      `Valid: ${windowSummary(p)}.\n` +
       'Show this code to security at the gate.';
     try {
       await Share.share({ message });
@@ -132,8 +172,13 @@ export default function Visitors() {
       Alert.alert('Guest name needed', "Please enter your guest's name");
       return;
     }
-    const start = windowStart();
-    const end = new Date(start.getTime() + duration * 3600 * 1000);
+    if (passType === 'weekly' && weekdays.length === 0) {
+      Alert.alert('Pick days', 'Choose at least one day of the week');
+      return;
+    }
+    const weekly = passType === 'weekly';
+    const start = weekly ? new Date() : windowStart();
+    const end = weekly ? weeklyEnd() : new Date(start.getTime() + duration * 3600 * 1000);
     setCreating(true);
     try {
       const res = await axios.post(
@@ -143,6 +188,13 @@ export default function Visitors() {
           guest_phone: guestPhone.trim() || null,
           valid_from: start.toISOString(),
           valid_until: end.toISOString(),
+          ...(weekly && {
+            pass_type: 'weekly',
+            weekdays,
+            daily_start: hhmm(dailyFrom),
+            daily_end: hhmm(dailyTo),
+            tz_offset: new Date().getTimezoneOffset(),
+          }),
         },
         await authHeaders()
       );
@@ -222,6 +274,66 @@ export default function Visitors() {
               maxLength={20}
             />
 
+            <View style={styles.typeToggle}>
+              {(['one_time', 'weekly'] as const).map((t) => (
+                <TouchableOpacity
+                  key={t}
+                  style={[styles.typeOption, passType === t && styles.typeOptionActive]}
+                  onPress={() => setPassType(t)}
+                  testID={`pass-type-${t}`}
+                >
+                  <Ionicons
+                    name={t === 'weekly' ? 'repeat' : 'calendar-outline'}
+                    size={16}
+                    color={passType === t ? '#fff' : '#334155'}
+                  />
+                  <Text style={[styles.typeText, passType === t && styles.typeTextActive]}>
+                    {t === 'weekly' ? 'Weekly (maid, driver)' : 'One-time visit'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {passType === 'weekly' ? (
+              <>
+                <Text style={styles.label}>Days</Text>
+                <View style={styles.chipRow}>
+                  {WEEKDAYS.map((w, i) => (
+                    <Chip key={w} label={w} selected={weekdays.includes(i)} onPress={() => toggleWeekday(i)} />
+                  ))}
+                </View>
+
+                <Text style={styles.label}>Daily from</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+                  {HOURS.slice(0, -1).map((h) => (
+                    <Chip
+                      key={h}
+                      label={hourLabel(h)}
+                      selected={dailyFrom === h}
+                      onPress={() => {
+                        setDailyFrom(h);
+                        if (dailyTo <= h) setDailyTo(h + 1);
+                      }}
+                    />
+                  ))}
+                </ScrollView>
+
+                <Text style={styles.label}>Daily until</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+                  {HOURS.filter((h) => h > dailyFrom).map((h) => (
+                    <Chip key={h} label={hourLabel(h)} selected={dailyTo === h} onPress={() => setDailyTo(h)} />
+                  ))}
+                </ScrollView>
+
+                <Text style={styles.label}>Pass ends after</Text>
+                <View style={styles.chipRow}>
+                  {END_PRESETS.map((e, i) => (
+                    <Chip key={e.label} label={e.label} selected={endPreset === i} onPress={() => setEndPreset(i)} />
+                  ))}
+                </View>
+              </>
+            ) : (
+              <>
             <Text style={styles.label}>Arrival day</Text>
             <View style={styles.chipRow}>
               {[0, 1, 2].map((o) => (
@@ -253,10 +365,21 @@ export default function Visitors() {
               ))}
             </View>
 
+              </>
+            )}
+
             <View style={styles.windowSummary}>
               <Ionicons name="time-outline" size={18} color="#2563EB" />
               <Text style={styles.windowText}>
-                {fmt(start.toISOString())} – {fmt(end.toISOString())}
+                {passType === 'weekly'
+                  ? weeklySummary({
+                      weekdays,
+                      daily_start: hhmm(dailyFrom),
+                      daily_end: hhmm(dailyTo),
+                      valid_until: weeklyEnd().toISOString(),
+                      pass_type: 'weekly',
+                    } as VisitorPass)
+                  : `${fmt(start.toISOString())} – ${fmt(end.toISOString())}`}
               </Text>
             </View>
 
@@ -291,15 +414,18 @@ export default function Visitors() {
                       <Text style={styles.guestName}>{p.guest_name}</Text>
                       {p.guest_phone ? <Text style={styles.muted}>{p.guest_phone}</Text> : null}
                     </View>
+                    {p.pass_type === 'weekly' && (
+                      <View style={[styles.badge, { backgroundColor: '#EDE9FE', marginRight: 6 }]}>
+                        <Text style={[styles.badgeText, { color: '#6D28D9' }]}>Weekly</Text>
+                      </View>
+                    )}
                     <View style={[styles.badge, { backgroundColor: s.bg }]}>
                       <Text style={[styles.badgeText, { color: s.color }]}>{s.label}</Text>
                     </View>
                   </View>
 
                   <Text style={[styles.code, !usable && styles.codeInactive]}>{p.code}</Text>
-                  <Text style={styles.muted}>
-                    {fmt(p.valid_from)} – {fmt(p.valid_until)}
-                  </Text>
+                  <Text style={styles.muted}>{windowSummary(p)}</Text>
 
                   {p.entries.length > 0 ? (
                     <View style={styles.entries}>
@@ -442,6 +568,23 @@ const styles = StyleSheet.create({
   entryText: { fontSize: 13, color: '#065F46', flex: 1 },
   notArrived: { fontSize: 13, color: '#94A3B8', marginTop: 10, fontStyle: 'italic' },
   actions: { flexDirection: 'row', gap: 12, marginTop: 12 },
+  typeToggle: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  typeOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#fff',
+    paddingHorizontal: 6,
+  },
+  typeOptionActive: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+  typeText: { fontSize: 13, fontWeight: '600', color: '#334155' },
+  typeTextActive: { color: '#fff' },
   qrToggle: {
     flexDirection: 'row',
     alignItems: 'center',

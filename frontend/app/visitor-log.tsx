@@ -8,7 +8,9 @@ import {
   FlatList,
   ActivityIndicator,
   RefreshControl,
+  Alert,
 } from 'react-native';
+import { toCsv, shareCsv } from '@/src/utils/csvExport';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -40,6 +42,33 @@ export default function VisitorLog() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const csv = toCsv(
+        ['Date', 'Time', 'Guest', 'Guest Phone', 'Unit', 'Resident', 'Let in by'],
+        entries.map((e) => {
+          const at = new Date(e.at);
+          return [
+            ymd(at),
+            at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
+            e.guest_name,
+            e.guest_phone,
+            e.apartment,
+            e.resident_name,
+            e.guard_name,
+          ];
+        })
+      );
+      await shareCsv(`visitor-log-${ymd(day)}.csv`, csv);
+    } catch (e: any) {
+      Alert.alert('Export failed', e?.message || 'Could not export the visitor log');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const load = async (d: Date) => {
     setError(null);
@@ -114,6 +143,21 @@ export default function VisitorLog() {
           <Ionicons name="arrow-back" size={24} color="#1E293B" />
         </TouchableOpacity>
         <Text style={styles.title}>Visitor Log</Text>
+        <TouchableOpacity
+          style={[styles.exportButton, (loading || entries.length === 0) && styles.exportDisabled]}
+          onPress={exportCsv}
+          disabled={loading || exporting || entries.length === 0}
+          testID="visitor-log-export"
+        >
+          {exporting ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <>
+              <Ionicons name="download-outline" size={18} color="#fff" />
+              <Text style={styles.exportText}>Export</Text>
+            </>
+          )}
+        </TouchableOpacity>
       </View>
 
       <View style={styles.dayBar}>
@@ -175,7 +219,20 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 },
   backButton: { padding: 10, marginRight: 8, minWidth: 44, minHeight: 44 },
-  title: { fontSize: 24, fontWeight: 'bold', color: '#1E293B' },
+  title: { fontSize: 24, fontWeight: 'bold', color: '#1E293B', flex: 1 },
+  exportButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#2563EB',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    minHeight: 44,
+    minWidth: 96,
+    justifyContent: 'center',
+  },
+  exportDisabled: { backgroundColor: '#94A3B8' },
+  exportText: { color: '#fff', fontSize: 15, fontWeight: '600' },
   dayBar: {
     flexDirection: 'row',
     alignItems: 'center',
