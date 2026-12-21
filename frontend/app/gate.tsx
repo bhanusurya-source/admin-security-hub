@@ -195,7 +195,7 @@ export default function Gate() {
             <Ionicons name="camera" size={40} color="#2563EB" />
             <Text style={styles.modalTitle}>Camera needed to scan</Text>
             <Text style={styles.detail}>
-              Allow the camera so you can scan a guest's QR pass in one go. You can always type the code instead.
+              Allow the camera so you can scan a guest&apos;s QR pass in one go. You can always type the code instead.
             </Text>
             {blocked ? (
               <TouchableOpacity style={styles.modalPrimary} onPress={() => Linking.openSettings()}>
@@ -222,7 +222,7 @@ export default function Gate() {
             onBarcodeScanned={onScanned}
           />
           <SafeAreaView style={styles.scannerOverlay} pointerEvents="box-none">
-            <Text style={styles.scannerHint}>Point at the guest's QR code</Text>
+            <Text style={styles.scannerHint}>Point at the guest&apos;s QR code</Text>
             <View style={styles.scanFrame} />
             <TouchableOpacity style={styles.scannerClose} onPress={() => setScannerOpen(false)}>
               <Ionicons name="close" size={28} color="#fff" />
